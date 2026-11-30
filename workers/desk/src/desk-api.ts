@@ -10,7 +10,7 @@ import {
 import { assembleDeskBookHealth, deskHealthSummary } from '../../../apps/dashboard/lib/desk-book-health';
 import { bundleHealthFields } from './desk-health';
 import { retiredStewardSlugs } from '../../../apps/dashboard/lib/desk-team';
-import { watchdogHealthSummary } from '../../../apps/dashboard/lib/ledger-watchdog';
+import { publishOntologyFreshness, watchdogHealthSummary } from '../../../apps/dashboard/lib/ledger-watchdog';
 import {
   assembleLearningPulse,
   learningPulseSummary,
@@ -78,13 +78,40 @@ function isServe(value: unknown): value is PublicDeskServe {
 }
 
 function asServe(live: unknown): PublicDeskServe | null {
-  if (isServe(live)) return live;
+  if (isServe(live)) {
+    const desk = publishDeskWatchdog(live.desk);
+    return {
+      ...live,
+      desk,
+      json: desk === live.desk ? live.json : JSON.stringify(desk),
+    };
+  }
   if (!isPublicSnapshot(live)) return null;
+  const desk = publishDeskWatchdog(live);
   return {
-    desk: live,
-    json: JSON.stringify(live),
-    generated_at: live.generated_at,
+    desk,
+    json: JSON.stringify(desk),
+    generated_at: desk.generated_at,
   };
+}
+
+/** The public desk keeps the sector-gap count. Tickers stay on the service-role read. */
+function publishDeskWatchdog<T>(desk: T): T {
+  if (!desk || typeof desk !== 'object') return desk;
+  const row = desk as {
+    watchdog?: { ontology_freshness?: Parameters<typeof publishOntologyFreshness>[0] | null } | null;
+  };
+  const freshness = row.watchdog?.ontology_freshness;
+  if (!row.watchdog || !freshness) return desk;
+  const published = publishOntologyFreshness(freshness);
+  if (published.sector_gaps === freshness.sector_gaps) return desk;
+  return {
+    ...row,
+    watchdog: {
+      ...row.watchdog,
+      ontology_freshness: published,
+    },
+  } as T;
 }
 
 function edgeCache(): Cache | null {

@@ -372,9 +372,39 @@ describe('ledger watchdog', () => {
       'Ontology has gone more than 72 hours without a new candidate, and notes are still arriving.',
     );
     expect(watchdogHealthSummary(starvedLoop)).toMatchObject({
-      learning_stalls: [],
+      learning_stalls: [
+        'Ontology has gone more than 72 hours without a new candidate, and notes are still arriving.',
+      ],
       learning_loop_stalled: true,
     });
+    const sectorStarved = mapLedgerWatchdog({
+      summary: [{
+        ontology_freshness: {
+          ...starvedLoop.ontology_freshness,
+          learning_loop_reason: 'sector_gaps',
+          sector_gaps: {
+            n: 24,
+            window_days: 45,
+            symbols: ['MDB', 'ASAN', 'OKTA'],
+          },
+        },
+        learning_stalls: [
+          'Ontology grind is starved: 24 earnings names have no sector. Fill them from Robinhood fundamentals with upsert_symbol_sector, then run propose_ontology_candidates.',
+        ],
+      }],
+    });
+    expect(sectorStarved.ontology_freshness?.sector_gaps).toEqual({
+      n: 24,
+      window_days: 45,
+      symbols: ['ASAN', 'MDB', 'OKTA'],
+    });
+    expect(sectorStarved.ontology_freshness?.learning_loop_reason).toBe('sector_gaps');
+    const sectorHealth = watchdogHealthSummary(sectorStarved);
+    expect(sectorHealth.learning_loop_stalled).toBe(true);
+    expect(sectorHealth.learning_stalls[0]).toContain('24 earnings names have no sector');
+    expect(sectorHealth.ontology_freshness?.sector_gaps).toEqual({ n: 24, window_days: 45 });
+    expect(sectorHealth.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
+    expect(ontologyFreshnessLine(sectorStarved.ontology_freshness)).toContain('24 earnings names have no sector');
     expect(assembleDeskBookHealth(
       { watchdog: starvedLoop } as unknown as DeskPayload,
       Date.parse('2026-11-19T18:20:00Z'),
