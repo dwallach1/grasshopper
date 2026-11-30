@@ -577,33 +577,42 @@ describe('public desk Worker API', () => {
     };
     expect(body.ok).toBe(true);
     expect(body.watchdog.learning_loop_stalled).toBe(true);
+    expect(body.watchdog.learning_stalls.length).toBeGreaterThan(0);
+    expect(body.watchdog.learning_stalls.every((line) => line.trim().length > 0)).toBe(true);
     expect(body.watchdog.learning_stalls).toEqual([sentence]);
     expect(body.watchdog.ontology_freshness).toMatchObject({ lagging: false, proposed: 0 });
   });
 
   test('a starved ontology grind with new notes is a learning-loop flag on /api/health and /api/desk', async () => {
+    const sentence = 'Ontology grind is starved: 24 earnings names have no sector. Fill them from Robinhood fundamentals with upsert_symbol_sector, then run propose_ontology_candidates.';
     const ontologyFreshness = {
-      last_first_seen_at: '2026-11-07T00:24:37.981222+00:00',
-      last_seen_at: '2026-11-07T00:24:37.981222+00:00',
-      newest_evidence_at: '2026-11-19T16:05:43.778819+00:00',
-      last_run_at: '2026-11-19T18:15:02.128197+00:00',
-      evidence_through: '2026-11-19T16:05:43.778819+00:00',
-      considered: 243,
+      last_first_seen_at: '2026-11-24T16:05:00.000Z',
+      last_seen_at: '2026-11-24T16:05:00.000Z',
+      newest_evidence_at: '2026-11-30T16:05:43.778819+00:00',
+      last_run_at: '2026-11-30T18:15:02.128197+00:00',
+      evidence_through: '2026-11-30T16:05:43.778819+00:00',
+      considered: 266,
       proposed: 0,
-      skipped: 243,
+      skipped: 266,
       lag_hours: 0.2,
       lagging: false,
       created_7d: 0,
       pending: 0,
       starved: true,
       learning_loop: true,
+      learning_loop_reason: 'sector_gaps' as const,
+      sector_gaps: {
+        n: 24,
+        window_days: 45,
+        symbols: ['MRVL', 'ASAN', 'MDB', 'OKTA'],
+      },
     };
     const payload = {
       ...liveSample,
       watchdog: {
         ...emptyLedgerWatchdog(),
         available: true,
-        learning_stalls: [],
+        learning_stalls: [sentence],
         ontology_freshness: ontologyFreshness,
       },
     };
@@ -617,12 +626,27 @@ describe('public desk Worker API', () => {
       ok: boolean;
       watchdog: {
         learning_loop_stalled: boolean;
-        ontology_freshness: { learning_loop?: boolean; starved: boolean } | null;
+        learning_stalls: string[];
+        ontology_freshness: {
+          learning_loop?: boolean;
+          starved: boolean;
+          learning_loop_reason?: string | null;
+          sector_gaps?: { n: number; window_days: number; symbols?: string[] };
+        } | null;
       };
     };
     expect(healthBody.ok).toBe(true);
     expect(healthBody.watchdog.learning_loop_stalled).toBe(true);
-    expect(healthBody.watchdog.ontology_freshness).toMatchObject({ learning_loop: true, starved: true });
+    expect(healthBody.watchdog.learning_stalls?.length).toBeGreaterThan(0);
+    expect(healthBody.watchdog.learning_stalls?.every((line) => line.trim().length > 0)).toBe(true);
+    expect(healthBody.watchdog.learning_stalls).toEqual([sentence]);
+    expect(healthBody.watchdog.ontology_freshness).toMatchObject({
+      learning_loop: true,
+      starved: true,
+      learning_loop_reason: 'sector_gaps',
+      sector_gaps: { n: 24, window_days: 45 },
+    });
+    expect(healthBody.watchdog.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
     const desk = await handleDeskApi(
       new Request('https://desk.test/api/desk'),
       env(readerEnv),
@@ -630,9 +654,74 @@ describe('public desk Worker API', () => {
     );
     expect(desk.status).toBe(200);
     const deskBody = await desk.json() as {
-      watchdog: { ontology_freshness: { learning_loop?: boolean; starved: boolean } | null };
+      watchdog: {
+        learning_stalls: string[] | null;
+        ontology_freshness: {
+          learning_loop?: boolean;
+          starved: boolean;
+          learning_loop_reason?: string | null;
+          sector_gaps?: { n: number; window_days: number; symbols?: string[] };
+        } | null;
+      };
     };
-    expect(deskBody.watchdog.ontology_freshness).toMatchObject({ learning_loop: true, starved: true });
+    expect(deskBody.watchdog.ontology_freshness).toMatchObject({
+      learning_loop: true,
+      starved: true,
+      learning_loop_reason: 'sector_gaps',
+      sector_gaps: { n: 24, window_days: 45 },
+    });
+    expect(deskBody.watchdog.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
+    expect(deskBody.watchdog.learning_stalls).toEqual([sentence]);
+  });
+
+  test('a quiet grind with no sector gaps says the last pass proposed nothing', async () => {
+    const sentence = 'Ontology grind is starved: the last pass proposed nothing new, and every recent earnings name already has a sector. Notes are still arriving.';
+    const response = await handleDeskApi(
+      new Request('https://desk.test/api/health'),
+      env(readerEnv),
+      async () => ({
+        ...liveSample,
+        watchdog: {
+          ...emptyLedgerWatchdog(),
+          available: true,
+          learning_stalls: [],
+          ontology_freshness: {
+            last_first_seen_at: '2026-11-24T00:00:00.000Z',
+            last_seen_at: '2026-11-24T00:00:00.000Z',
+            newest_evidence_at: '2026-11-30T16:00:00.000Z',
+            last_run_at: '2026-11-30T18:00:00.000Z',
+            evidence_through: '2026-11-30T16:00:00.000Z',
+            considered: 266,
+            proposed: 0,
+            skipped: 266,
+            lag_hours: 0.2,
+            lagging: false,
+            created_7d: 0,
+            pending: 0,
+            starved: true,
+            learning_loop: true,
+            learning_loop_reason: 'no_new_keys',
+            sector_gaps: { n: 0, window_days: 45 },
+          },
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      ok: boolean;
+      watchdog: {
+        learning_loop_stalled: boolean;
+        learning_stalls: string[];
+        ontology_freshness: { learning_loop_reason?: string | null; sector_gaps?: { n: number } } | null;
+      };
+    };
+    expect(body.ok).toBe(true);
+    expect(body.watchdog.learning_loop_stalled).toBe(true);
+    expect(body.watchdog.learning_stalls).toEqual([sentence]);
+    expect(body.watchdog.ontology_freshness).toMatchObject({
+      learning_loop_reason: 'no_new_keys',
+      sector_gaps: { n: 0 },
+    });
   });
 
   test('market skill is on the health learning block and does not change ok', async () => {
@@ -867,6 +956,36 @@ describe('public desk reader credentials', () => {
     expect(wrangler).not.toContain('"secrets"');
     expect(wrangler).toContain('DESK_READER_APIKEY');
     expect(wrangler).toContain('DESK_READER_JWT');
+  });
+
+  test('the watchdog names a sector gap and a quiet grind always has a sentence', async () => {
+    const schema = await Bun.file(new URL('../../../supabase/schemas/109_ontology_sector_gap_watchdog.sql', import.meta.url)).text();
+    const migration = await Bun.file(new URL('../../../supabase/migrations/20261130184500_ontology_sector_gap_watchdog.sql', import.meta.url)).text();
+    expect(migration).toBe(schema);
+    expect(schema).toContain('private.watchdog_sector_gaps()');
+    expect(schema).toContain("public.symbol_sector_gaps('{}'::jsonb)");
+    expect(schema).toContain("'learning_loop_reason'");
+    expect(schema).toContain("when coalesce(p_gap_n, 0) > 0 then 'sector_gaps'");
+    expect(schema).toContain("when p_proposed = 0 then 'no_new_keys'");
+    expect(schema).toContain('Ontology grind is starved:');
+    expect(schema).toContain('Fill them from Robinhood fundamentals with upsert_symbol_sector, then run propose_ontology_candidates.');
+    expect(schema).toContain("core.ontology_freshness->>'learning_loop_line'");
+    expect(schema).toContain('and a.status = \'retired\'');
+    expect(schema).toContain("'learning_stalls', coalesce(v_stalls, '[]'::jsonb)");
+    expect(schema).toContain("'sector_gaps', coalesce(v_gaps, jsonb_build_object('n', 0, 'window_days', 45))");
+    expect(schema).toContain('with (security_invoker = true)');
+    expect(schema).toContain("set search_path = ''");
+    expect(schema).not.toContain('grant select on table public.symbol_sectors');
+    expect(schema).not.toContain('grant execute on function public.symbol_sector_gaps(jsonb) to desk_public_reader');
+    const grants = [...schema.matchAll(/^grant\b[^;]*;/gim)].map((match) => match[0]);
+    for (const grant of grants) {
+      expect(grant).not.toMatch(/oddsborne_worker|bandit_worker|\banon\b/);
+      if (/symbol_sectors|symbol_sector_gaps/.test(grant)) {
+        expect(grant).not.toContain('desk_public_reader');
+      }
+    }
+    expect(schema).toContain('revoke all on table public.symbol_sectors from desk_public_reader');
+    expect(schema).toContain('revoke usage on schema private from desk_public_reader');
   });
 
   test('service_role on the public Worker is refused with an error', async () => {

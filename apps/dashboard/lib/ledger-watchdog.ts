@@ -173,6 +173,19 @@ export type OntologyFreshness = {
    * Absent on a watchdog row from before this flag.
    */
   learning_loop?: boolean;
+  /**
+   * Names on a recent lot or earnings sheet with no sector row.
+   * `symbols` is present only for a caller that can already read that table.
+   * The public desk publishes the count and the window.
+   */
+  sector_gaps?: SectorGapSummary;
+  /**
+   * Why the grind is quiet. `sector_gaps` when names are missing a sector.
+   * `no_new_keys` when the last pass proposed nothing and every name already
+   * has a sector. Null when the grind is not quiet, or the last pass did
+   * propose and the sector count is zero. Absent on an older row.
+   */
+  learning_loop_reason?: OntologyGrindReason | null;
   /** Last successful proposer run. Absent on a watchdog row from before the run log. */
   last_run_at?: string | null;
   /** Newest note the last run had in front of it. */
@@ -181,6 +194,16 @@ export type OntologyFreshness = {
   proposed?: number | null;
   skipped?: number | null;
 };
+
+/** Count of earnings names with no sector row. Tickers stay off the public desk. */
+export type SectorGapSummary = {
+  n: number;
+  window_days: number;
+  /** Sorted tickers, at most 30. Omitted on the public desk. */
+  symbols?: string[];
+};
+
+export type OntologyGrindReason = 'sector_gaps' | 'no_new_keys';
 
 export type ResearchIdSequence = {
   max_id: number | null;
@@ -450,6 +473,33 @@ export function ontologyFreshnessDay(value: string | null): string | null {
 }
 
 /**
+ * Why the ontology grind is quiet. The count is enough for the public desk.
+ * Tickers stay on the service-role read of the same row.
+ */
+export function ontologyGrindLine(row: OntologyFreshness): string {
+  const n = row.sector_gaps?.n;
+  if (typeof n === 'number' && n > 0) {
+    if (n === 1) {
+      return 'Ontology grind is starved: 1 earnings name has no sector. Fill it from Robinhood fundamentals with upsert_symbol_sector, then run propose_ontology_candidates.';
+    }
+    return `Ontology grind is starved: ${n} earnings names have no sector. Fill them from Robinhood fundamentals with upsert_symbol_sector, then run propose_ontology_candidates.`;
+  }
+  if (row.learning_loop_reason === 'no_new_keys') {
+    return 'Ontology grind is starved: the last pass proposed nothing new, and every recent earnings name already has a sector. Notes are still arriving.';
+  }
+  return 'Ontology has gone more than 72 hours without a new candidate, and notes are still arriving.';
+}
+
+/** Public /api/health keeps the sector-gap count and drops the ticker list. */
+export function publishOntologyFreshness(row: OntologyFreshness): OntologyFreshness {
+  if (!row.sector_gaps || !Object.prototype.hasOwnProperty.call(row.sector_gaps, 'symbols')) {
+    return { ...row };
+  }
+  const { symbols: _symbols, ...gaps } = row.sector_gaps;
+  return { ...row, sector_gaps: gaps };
+}
+
+/**
  * One parchment sentence from `v_ledger_watchdog.ontology_freshness`.
  * Absent when the column was not on the row. Does not invent a count.
  */
@@ -464,9 +514,7 @@ export function ontologyFreshnessLine(row: OntologyFreshness | null): string | n
       if (unreviewed) return 'The ontology proposer has not reviewed the newest notes.';
       return 'The ontology proposer has not run recently.';
     }
-    if (row.learning_loop) {
-      return 'Ontology has gone more than 72 hours without a new candidate, and notes are still arriving.';
-    }
+    if (row.learning_loop) return ontologyGrindLine(row);
     if (row.proposed === 0) return 'The ontology proposer ran, and nothing new qualified.';
     if (typeof row.proposed === 'number' && row.proposed > 0) {
       const word = row.proposed === 1 ? 'candidate' : 'candidates';
@@ -482,9 +530,7 @@ export function ontologyFreshnessLine(row: OntologyFreshness | null): string | n
     }
     return 'Ontology candidates are more than 36 hours behind the newest bookmark or lesson.';
   }
-  if (row.learning_loop) {
-    return 'Ontology has gone more than 72 hours without a new candidate, and notes are still arriving.';
-  }
+  if (row.learning_loop) return ontologyGrindLine(row);
   const day = ontologyFreshnessDay(row.last_first_seen_at);
   if (row.starved || row.created_7d === 0) {
     return day
@@ -1140,6 +1186,14 @@ export function watchdogHealthSummary(
   earnings_sheet_stale: EarningsSheetStale | null;
 } {
   const w = quietRetiredWatchdog(watchdog ?? emptyLedgerWatchdog(), retired ?? new Set());
+  const ontology_freshness = w.ontology_freshness
+    ? publishOntologyFreshness(w.ontology_freshness)
+    : null;
+  const learning_stalls = w.learning_stalls ? [...w.learning_stalls] : [];
+  // A quiet grind with no sentence is the bug this flag used to ship. Say why.
+  if (ontology_freshness?.learning_loop && learning_stalls.length === 0) {
+    learning_stalls.push(ontologyGrindLine(ontology_freshness));
+  }
   return {
     watchdog_available: w.available,
     invalidation_breaches: w.invalidation_breaches,
@@ -1159,12 +1213,10 @@ export function watchdogHealthSummary(
       ? { ...w.stale_queued_tests, theses: w.stale_queued_tests.theses.map((row) => ({ ...row })) }
       : null,
     unlinked_named_lessons: w.unlinked_named_lessons,
-    ontology_freshness: w.ontology_freshness
-      ? { ...w.ontology_freshness }
-      : null,
-    learning_stalls: w.learning_stalls ? [...w.learning_stalls] : [],
-    learning_loop_stalled: (w.learning_stalls?.length ?? 0) > 0
-      || w.ontology_freshness?.learning_loop === true,
+    ontology_freshness,
+    learning_stalls,
+    learning_loop_stalled: learning_stalls.length > 0
+      || ontology_freshness?.learning_loop === true,
     research_id_sequences: w.research_id_sequences
       ? {
         research_cycles: { ...w.research_id_sequences.research_cycles },
@@ -1384,7 +1436,35 @@ function ontologyFreshness(value: unknown): OntologyFreshness | null {
   if ('proposed' in bag) freshness.proposed = bag.proposed === null ? null : optionalCount(bag.proposed);
   if ('skipped' in bag) freshness.skipped = bag.skipped === null ? null : optionalCount(bag.skipped);
   if ('learning_loop' in bag) freshness.learning_loop = bag.learning_loop === true;
+  const gaps = sectorGapSummary(bag.sector_gaps);
+  if (gaps) freshness.sector_gaps = gaps;
+  if ('learning_loop_reason' in bag) {
+    freshness.learning_loop_reason = bag.learning_loop_reason === 'sector_gaps'
+      || bag.learning_loop_reason === 'no_new_keys'
+      ? bag.learning_loop_reason
+      : null;
+  }
   return freshness;
+}
+
+function sectorGapSummary(value: unknown): SectorGapSummary | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const n = optionalCount(bag.n);
+  const windowDays = optionalCount(bag.window_days);
+  if (n === null || windowDays === null) return null;
+  const gaps: SectorGapSummary = { n, window_days: windowDays };
+  if (Array.isArray(bag.symbols)) {
+    const symbols: string[] = [];
+    for (const item of bag.symbols) {
+      if (typeof item !== 'string') continue;
+      const text = item.trim();
+      if (text) symbols.push(text);
+    }
+    symbols.sort();
+    gaps.symbols = symbols.slice(0, 30);
+  }
+  return gaps;
 }
 
 function wholeAmount(value: number, unit: MoneyUnit): string {
