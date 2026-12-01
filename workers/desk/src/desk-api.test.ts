@@ -284,6 +284,7 @@ describe('public desk Worker API', () => {
         rules_not_taking: [],
         unclassified_repeats: null,
         earnings_sheet_stale: null,
+        unnamed_pass_reversals: null,
       },
       learning: {
         to_review: 0,
@@ -358,6 +359,33 @@ describe('public desk Worker API', () => {
     const body = await response.json() as { ok: boolean; watchdog: { equity_implied_move_gaps: number } };
     expect(body.ok).toBe(true);
     expect(body.watchdog.equity_implied_move_gaps).toBe(2);
+  });
+
+  test('a pass reversed with no new fact is on /api/health and stays ok', async () => {
+    const line = 'RBRK was bought Mon 11/30 after a pass on Fri 11/27, and no new fact was named.';
+    const response = await handleDeskApi(
+      new Request('https://desk.test/api/health'),
+      env(readerEnv),
+      async () => ({
+        ...liveSample,
+        watchdog: {
+          ...emptyLedgerWatchdog(),
+          available: true,
+          unnamed_pass_reversals: {
+            n: 1,
+            lines: [line],
+            rows: [],
+          },
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      ok: boolean;
+      watchdog: { unnamed_pass_reversals: { n: number; lines: string[] } };
+    };
+    expect(body.ok).toBe(true);
+    expect(body.watchdog.unnamed_pass_reversals).toEqual({ n: 1, lines: [line], rows: [] });
   });
 
   test('stalled queued tests are counted and /api/health stays ok', async () => {

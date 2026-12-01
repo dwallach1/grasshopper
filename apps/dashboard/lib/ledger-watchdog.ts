@@ -306,6 +306,53 @@ export function earningsSheetStaleLine(row: EarningsSheetStale | null): string |
   return 'The earnings sheet has no row for the latest entry session.';
 }
 
+export type UnnamedPassReversalRow = {
+  symbol: string;
+  lot_id: string;
+  prior_decision_id: string;
+  passed_on: string;
+  bought_on: string;
+};
+
+export type UnnamedPassReversals = {
+  n: number;
+  lines: string[];
+  rows: UnnamedPassReversalRow[];
+};
+
+/**
+ * The sentences already written on the ledger. Absent when the column was
+ * not on the row. A blank fact is not a sentence.
+ */
+export function unnamedPassReversals(value: unknown): UnnamedPassReversals | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const n = optionalCount(bag.n);
+  if (n === null) return null;
+  const lines = Array.isArray(bag.lines)
+    ? bag.lines.filter((line): line is string => typeof line === 'string' && line.trim().length > 0)
+    : [];
+  const rows = Array.isArray(bag.rows)
+    ? bag.rows.flatMap((row) => {
+      const item = record(row);
+      const symbol = str(item?.symbol);
+      const lotId = str(item?.lot_id);
+      const prior = str(item?.prior_decision_id);
+      const passed = str(item?.passed_on);
+      const bought = str(item?.bought_on);
+      if (!symbol || !lotId || !prior || !passed || !bought) return [];
+      return [{
+        symbol,
+        lot_id: lotId,
+        prior_decision_id: prior,
+        passed_on: passed,
+        bought_on: bought,
+      }];
+    })
+    : [];
+  return { n, lines, rows };
+}
+
 /**
  * "2 repeats need a verdict." Absent when none are waiting.
  * A blank role is not a break. The line stays quiet.
@@ -614,6 +661,11 @@ export type LedgerWatchdog = {
    * is absent. Does not change `ok` on /api/health.
    */
   earnings_sheet_stale: EarningsSheetStale | null;
+  /**
+   * Buys in the last 7 days that reversed a recent pass with no new fact.
+   * Null when the column is absent. Does not change `ok` on /api/health.
+   */
+  unnamed_pass_reversals: UnnamedPassReversals | null;
   breaches: WatchdogLot[];
   missing: WatchdogLot[];
   issues: WatchdogIssue[];
@@ -648,6 +700,7 @@ export function emptyLedgerWatchdog(): LedgerWatchdog {
     unclassified_repeats: null,
     lesson_came_back: null,
     earnings_sheet_stale: null,
+    unnamed_pass_reversals: null,
     breaches: [],
     missing: [],
     issues: [],
@@ -923,6 +976,9 @@ export function mapLedgerWatchdog(raw: unknown): LedgerWatchdog {
     earnings_sheet_stale: summary.earnings_sheet_stale === undefined
       ? null
       : earningsSheetStale(summary.earnings_sheet_stale),
+    unnamed_pass_reversals: summary.unnamed_pass_reversals === undefined
+      ? null
+      : unnamedPassReversals(summary.unnamed_pass_reversals),
     breaches: breachLots,
     missing: rows(bag.missing).map(lot),
     issues: rows(bag.issues).map(issue),
@@ -1184,6 +1240,11 @@ export function watchdogHealthSummary(
    * is absent. Does not change `ok`.
    */
   earnings_sheet_stale: EarningsSheetStale | null;
+  /**
+   * Buys that reversed a recent pass with no new fact. Null when the column
+   * is absent. Does not change `ok`.
+   */
+  unnamed_pass_reversals: UnnamedPassReversals | null;
 } {
   const w = quietRetiredWatchdog(watchdog ?? emptyLedgerWatchdog(), retired ?? new Set());
   const ontology_freshness = w.ontology_freshness
@@ -1241,6 +1302,13 @@ export function watchdogHealthSummary(
     })),
     earnings_sheet_stale: w.earnings_sheet_stale
       ? { ...w.earnings_sheet_stale }
+      : null,
+    unnamed_pass_reversals: w.unnamed_pass_reversals
+      ? {
+        n: w.unnamed_pass_reversals.n,
+        lines: [...w.unnamed_pass_reversals.lines],
+        rows: w.unnamed_pass_reversals.rows.map((row) => ({ ...row })),
+      }
       : null,
   };
 }

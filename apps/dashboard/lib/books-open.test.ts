@@ -1430,4 +1430,31 @@ describe('Books page: one section per steward', () => {
     expect(quiet.host.querySelector('[data-earnings-sheet="stale"]')).toBeNull();
     quiet.unmount();
   });
+
+  test('a buy that reversed a pass with no new fact is one line on the book', async () => {
+    const payload = desk();
+    payload.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      unnamed_pass_reversals: {
+        n: 1,
+        lines: ['RBRK was bought Mon 11/30 after a pass on Fri 11/27, and no new fact was named.'],
+        rows: [],
+      },
+    };
+    const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const line = view.host.querySelector('[data-pass-reversal="unnamed"]');
+    expect(line?.textContent).toBe('RBRK was bought Mon 11/30 after a pass on Fri 11/27, and no new fact was named.');
+    view.unmount();
+
+    const quietPayload = desk();
+    quietPayload.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      unnamed_pass_reversals: { n: 0, lines: [], rows: [] },
+    };
+    const quiet = await mount(createElement(BookPanel, { desk: quietPayload, nowIso: AT }));
+    expect(quiet.host.querySelector('[data-pass-reversal="unnamed"]')).toBeNull();
+    quiet.unmount();
+  });
 });
