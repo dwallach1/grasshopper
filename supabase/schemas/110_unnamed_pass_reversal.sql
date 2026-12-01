@@ -277,9 +277,10 @@ $$;
 comment on function public.unnamed_pass_reversal_watch() is
   'Buys in the last 7 days that reversed a recent quantanamo pass with no new fact. n is the count. lines are the sentences. rows name the lot and the prior pass. Does not invent a price. Does not make /api/health not-ok.';
 
-revoke all on function public.unnamed_pass_reversal_watch() from public, anon, oddsborne_worker, bandit_worker;
-grant execute on function public.unnamed_pass_reversal_watch()
-  to authenticated, quantanamo_worker, desk_public_reader, service_role;
+-- service_role reads the security-invoker watchdog for the public bundle.
+-- quantanamo_worker can call this too. desk_public_reader is not granted it.
+revoke all on function public.unnamed_pass_reversal_watch() from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker;
+grant execute on function public.unnamed_pass_reversal_watch() to quantanamo_worker, service_role;
 
 create or replace function private.note_equity_pass_reversal()
 returns trigger

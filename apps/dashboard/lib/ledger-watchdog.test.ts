@@ -1189,11 +1189,17 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(schema).toContain('public.steward_name_pass_reversal');
     expect(schema).toContain('revoke all on function public.steward_name_pass_reversal(jsonb) from public, anon, authenticated, oddsborne_worker, bandit_worker');
     expect(schema).toContain('grant execute on function public.steward_name_pass_reversal(jsonb) to quantanamo_worker, service_role');
+    expect(schema).toContain('revoke all on function public.unnamed_pass_reversal_watch() from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker');
+    expect(schema).toContain('grant execute on function public.unnamed_pass_reversal_watch() to quantanamo_worker, service_role');
+    expect(schema).toContain('public.unnamed_pass_reversal_watch() as unnamed_pass_reversals');
+    expect(schema).toContain('with (security_invoker = true)');
     const newGrants = [...schema.matchAll(/^grant execute on function (?:private\.(?:nyse_sessions_before|et_day_label|equity_pass_window|latest_equity_pass|equity_pass_reversal_named|note_equity_pass_reversal)|public\.(?:unnamed_pass_reversal_watch|steward_name_pass_reversal))[^;]*;/gm)].map((match) => match[0]);
     expect(newGrants.length).toBeGreaterThan(0);
     for (const grant of newGrants) {
       expect(grant).not.toContain('oddsborne_worker');
       expect(grant).not.toContain('bandit_worker');
+      expect(grant).not.toContain('desk_public_reader');
+      expect(grant).not.toContain('authenticated');
     }
   });
 });
