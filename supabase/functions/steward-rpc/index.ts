@@ -26,6 +26,8 @@ import postgres from 'npm:postgres@3.4.5';
 const ALLOWED: Record<string, ReadonlySet<string>> = {
   quantanamo_worker: new Set([
     'steward_log_decision',
+    // name the fact when a buy reverses a recent pass (supabase/schemas/110_unnamed_pass_reversal.sql)
+    'steward_name_pass_reversal',
     // horizon marks for logged equity passes (supabase/schemas/58_decision_marks.sql; quantanamo/pass_marks.py)
     'steward_pending_decision_marks',
     'steward_record_decision_mark',

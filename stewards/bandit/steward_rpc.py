@@ -138,12 +138,14 @@ def _call_pg(steward: str, fn: str, args: dict) -> object:
 
 def log_decision(steward: str, *, decision: str, instrument: str, side: str, price,
                  probability=None, expected_move=None, thesis_id=None, reason=None,
-                 source_id=None, decided_at=None, blocked_by=None, meta=None, no_price_reason=None) -> object:
+                 source_id=None, decided_at=None, blocked_by=None, meta=None, no_price_reason=None,
+                 new_fact=None) -> object:
     """Record one enter or skip that can be scored later.
 
-    A write missing the market, the side, or the price is refused (`refusal:unscoreable`), except a meme skip
-    that passes price=None with `no_price_reason`: it is stored unscoreable and never scored (needs migration
-    20261016200000). Never send a made-up price.
+    A write missing the market, the side, or the price is refused (`refusal:unscoreable`), except a meme or
+    equity skip that passes price=None with `no_price_reason`: it is stored unscoreable and never scored.
+    An equity skip with no price still counts as a pass. Never send a made-up price.
+    `new_fact` on an enter names the fact that reverses a recent pass. It does not size or place the order.
     Prediction markets also need `probability` (0 to 1). Equity and meme passes may include
     `expected_move` as a fraction of price (0.08 = +8%). `meta` (a dict) is stored with the decision.
     This does not place or size an order.
@@ -163,8 +165,27 @@ def log_decision(steward: str, *, decision: str, instrument: str, side: str, pri
         "blocked_by": blocked_by,
         "meta": meta,
         "no_price_reason": no_price_reason,
+        "new_fact": new_fact,
     }
     return call(steward, "steward_log_decision", {k: v for k, v in args.items() if v is not None})
+
+
+def name_pass_reversal(steward: str, *, new_fact: str, lot_id: str | None = None,
+                         instrument: str | None = None, prior_decision_id: str | None = None) -> object:
+    """Name the fact that reverses a recent pass on an equity lot (public.steward_name_pass_reversal).
+
+    `new_fact` is required. The buy itself is the position_episodes insert and is not blocked.
+    This call stores the fact on the lot and clears the unnamed-reversal flag. It does not change
+    quantity or price.
+    """
+    args = {
+        "steward": steward,
+        "new_fact": new_fact,
+        "lot_id": lot_id,
+        "instrument": instrument,
+        "prior_decision_id": prior_decision_id,
+    }
+    return call(steward, "steward_name_pass_reversal", {k: v for k, v in args.items() if v is not None})
 
 
 def record_decision_mark(steward: str, *, decision_id: str, price=None, observed_at=None, source=None,

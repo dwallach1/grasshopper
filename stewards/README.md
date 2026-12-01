@@ -98,7 +98,21 @@ QUANTANAMO, on the connection it already uses for the ledger:
 select public.steward_log_decision('{"steward":"quantanamo","decision":"skip","instrument":"PTC","side":"long","price":180.25,"expected_move":0.08,"blocked_by":"quantanamo_confidence_gate","reason":"gate score under 80"}'::jsonb);
 ```
 
-ODDSBORNE may still write a `pm_notes` row. If that note is one market with `market_id`, `book_probability`, and `my_probability`, or if `meta.comps` / `meta.comps_top` / `meta.candidates` names each skip with a slug, a bid, and a fair probability, the trigger splits it into one scoreable row per market. A session note that does not carry those is stored and flagged, and the scorecard does not count it. The RPC above is the path to use.
+A standup or watch pass that has no quote yet still has to land here, one ticker per call. Leave `price` off and set `no_price_reason`. The row is not scored. It still counts as a pass.
+
+```sql
+select public.steward_log_decision('{"steward":"quantanamo","decision":"skip","instrument":"MRVL","side":"long","no_price_reason":"standup pass, quote not taken","blocked_by":"quantanamo_confidence_gate","thesis_id":"earnings_gap_structure","reason":"morning standup passed the AI-heavy earnings group"}'::jsonb);
+```
+
+The equity buy is the `position_episodes` insert. That insert is not refused. If it reverses a pass from the same New York day, or from the earnings setup still ahead of the print (`meta.next_report`, two NYSE sessions before that date through the entry), the lot is flagged until a new fact is named. Put `new_fact` on the lot `meta` at insert, or call `steward_name_pass_reversal` after the buy. A blank fact is refused. A missing fact does not block the order.
+
+```sql
+select public.steward_name_pass_reversal('{"steward":"quantanamo","lot_id":"<position_episodes.id>","new_fact":"implied move compressed and the tape held the prior close"}'::jsonb);
+```
+
+`new_fact` on an enter logged with `steward_log_decision` names the same reversal. It does not replace the lot call when the buy was only an insert.
+
+ODDSBORNE may still write a `pm_notes` row. If that note is one market with `market_id`, `book_probability`, and `my_probability`, or if `meta.comps` / `meta.comps_top` / `meta.candidates` names each skip with a slug, a bid, and a fair probability, the trigger splits it into one scoreable row per market. A session note that does not carry those is stored and flagged, and the scorecard does not count it. `steward_log_decision` is the path to use.
 
 **Equity marks (QUANTANAMO): write the real venue price at any hour.** Premarket and after-hours marks are fine and expected; never write the prior close as a stand-in (a stale mark). The watchdog reads the session from the mark time (`public.us_equity_session(observed_at)`: `pre`, `rth`, `post`, `closed`). A mark at or below the lot's `invalidation_price` is `exit_full_lot` only in `rth`; in any other session it is `review_at_open`, and the desk shows it as "premarket print under its exit, decides at open". Exits still decide on regular-session trades.
 

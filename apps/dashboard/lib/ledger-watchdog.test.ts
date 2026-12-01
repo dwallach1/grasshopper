@@ -20,6 +20,7 @@ import {
   ruleNotTakingIsAlarm,
   ruleNotTakingLead,
   ruleNotTakingStatusLine,
+  unnamedPassReversals,
   watchdogHealthSummary,
 } from './ledger-watchdog';
 import type { DeskPayload } from './ledger-types';
@@ -1139,5 +1140,66 @@ describe('10/8 NBIS and CODA breach replay', () => {
       watchdog: mapped,
     } as unknown as DeskPayload, Date.parse('2026-11-17T18:22:00Z'));
     expect(deskHealthSummary(health).integrity_issues).toBe(0);
+  });
+
+  test('a buy that reversed a pass with no new fact is a sentence and does not change ok', () => {
+    const absent = mapLedgerWatchdog({ summary: [{ learning_stalls: [] }] });
+    expect(absent.unnamed_pass_reversals).toBeNull();
+    expect(watchdogHealthSummary(absent).unnamed_pass_reversals).toBeNull();
+    const row = {
+      n: 1,
+      lines: ['RBRK was bought Mon 11/30 after a pass on Fri 11/27, and no new fact was named.'],
+      rows: [{
+        symbol: 'RBRK',
+        lot_id: '3315a142-2bc6-4acd-8619-cb1c20bdaaf2',
+        prior_decision_id: '178ae978-a4d2-4d75-af6d-47abb2b1dae6',
+        passed_on: '2026-11-27',
+        bought_on: '2026-11-30',
+      }],
+    };
+    const mapped = mapLedgerWatchdog({ summary: [{ unnamed_pass_reversals: row }] });
+    expect(mapped.unnamed_pass_reversals).toEqual(row);
+    expect(watchdogHealthSummary(mapped).unnamed_pass_reversals).toEqual(row);
+    expect(unnamedPassReversals({
+      n: 1,
+      lines: ['  ', 4],
+      rows: [{ symbol: 'RBRK' }],
+    })).toEqual({ n: 1, lines: [], rows: [] });
+    expect(unnamedPassReversals({ n: 'nope' })).toBeNull();
+    const health = assembleDeskBookHealth({
+      watchdog: mapped,
+    } as unknown as DeskPayload, Date.parse('2026-12-01T18:00:00Z'));
+    expect(deskHealthSummary(health).integrity_issues).toBe(0);
+
+    const schema = readFileSync(join(import.meta.dir, '../../../supabase/schemas/110_unnamed_pass_reversal.sql'), 'utf8');
+    const migration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261201183936_unnamed_pass_reversal.sql'), 'utf8');
+    expect(migration).toBe(schema);
+    expect(schema).toContain('private.nyse_sessions_before');
+    expect(schema).toContain("kind := 'earnings_setup'");
+    expect(schema).toContain("kind := 'same_day'");
+    expect(schema).toContain('private.nyse_sessions_before(v_report_day, 2)');
+    expect(schema).toContain('and no new fact was named.');
+    expect(schema).toContain('A missed stamp must not stop the buy');
+    const trigger = schema.slice(
+      schema.indexOf('function private.note_equity_pass_reversal()'),
+      schema.indexOf('comment on function private.note_equity_pass_reversal()'),
+    );
+    expect(trigger).not.toContain('raise exception');
+    expect(schema).toContain("v_venue in ('meme', 'equity')");
+    expect(schema).toContain('public.steward_name_pass_reversal');
+    expect(schema).toContain('revoke all on function public.steward_name_pass_reversal(jsonb) from public, anon, authenticated, oddsborne_worker, bandit_worker');
+    expect(schema).toContain('grant execute on function public.steward_name_pass_reversal(jsonb) to quantanamo_worker, service_role');
+    expect(schema).toContain('revoke all on function public.unnamed_pass_reversal_watch() from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker');
+    expect(schema).toContain('grant execute on function public.unnamed_pass_reversal_watch() to quantanamo_worker, service_role');
+    expect(schema).toContain('public.unnamed_pass_reversal_watch() as unnamed_pass_reversals');
+    expect(schema).toContain('with (security_invoker = true)');
+    const newGrants = [...schema.matchAll(/^grant execute on function (?:private\.(?:nyse_sessions_before|et_day_label|equity_pass_window|latest_equity_pass|equity_pass_reversal_named|note_equity_pass_reversal)|public\.(?:unnamed_pass_reversal_watch|steward_name_pass_reversal))[^;]*;/gm)].map((match) => match[0]);
+    expect(newGrants.length).toBeGreaterThan(0);
+    for (const grant of newGrants) {
+      expect(grant).not.toContain('oddsborne_worker');
+      expect(grant).not.toContain('bandit_worker');
+      expect(grant).not.toContain('desk_public_reader');
+      expect(grant).not.toContain('authenticated');
+    }
   });
 });

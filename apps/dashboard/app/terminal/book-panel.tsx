@@ -202,6 +202,7 @@ export function BookPanel({
   const ontologyLine = ontologyFreshnessLine(desk.watchdog?.ontology_freshness ?? null);
   const sequenceLine = researchIdSequenceLine(desk.watchdog?.research_id_sequences ?? null);
   const sheetLine = earningsSheetStaleLine(desk.watchdog?.earnings_sheet_stale ?? null);
+  const passReversalLines = desk.watchdog?.unnamed_pass_reversals?.lines ?? [];
   const rulesNotTaking = desk.watchdog?.rules_not_taking ?? [];
   const cameBack = useMemo(
     () => cameBackCounts(desk.watchdog?.lesson_came_back),
@@ -293,6 +294,9 @@ export function BookPanel({
           {sheetLine ? (
             <p className="thesis-lede" data-earnings-sheet="stale">{sheetLine}</p>
           ) : null}
+          {passReversalLines.map((line) => (
+            <p key={line} className="thesis-lede" data-pass-reversal="unnamed">{line}</p>
+          ))}
           <RulesNotTakingList
             rows={rulesNotTaking}
             thesisName={(id) => thesisPlainName(desk, id)}

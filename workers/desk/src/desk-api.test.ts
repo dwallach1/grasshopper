@@ -284,6 +284,7 @@ describe('public desk Worker API', () => {
         rules_not_taking: [],
         unclassified_repeats: null,
         earnings_sheet_stale: null,
+        unnamed_pass_reversals: null,
       },
       learning: {
         to_review: 0,
@@ -358,6 +359,45 @@ describe('public desk Worker API', () => {
     const body = await response.json() as { ok: boolean; watchdog: { equity_implied_move_gaps: number } };
     expect(body.ok).toBe(true);
     expect(body.watchdog.equity_implied_move_gaps).toBe(2);
+  });
+
+  test('a pass reversed with no new fact is on /api/health and /api/desk, and health stays ok', async () => {
+    const line = 'RBRK was bought Mon 11/30 after a pass on Fri 11/27, and no new fact was named.';
+    const reversals = {
+      n: 1,
+      lines: [line],
+      rows: [],
+    };
+    const desk = {
+      ...liveSample,
+      watchdog: {
+        ...emptyLedgerWatchdog(),
+        available: true,
+        unnamed_pass_reversals: reversals,
+      },
+    };
+    const response = await handleDeskApi(
+      new Request('https://desk.test/api/health'),
+      env(readerEnv),
+      async () => desk,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      ok: boolean;
+      watchdog: { unnamed_pass_reversals: { n: number; lines: string[] } };
+    };
+    expect(body.ok).toBe(true);
+    expect(body.watchdog.unnamed_pass_reversals).toEqual(reversals);
+    const page = await handleDeskApi(
+      new Request('https://desk.test/api/desk'),
+      env(readerEnv),
+      async () => desk,
+    );
+    expect(page.status).toBe(200);
+    const pageBody = await page.json() as {
+      watchdog: { unnamed_pass_reversals: typeof reversals };
+    };
+    expect(pageBody.watchdog.unnamed_pass_reversals).toEqual(reversals);
   });
 
   test('stalled queued tests are counted and /api/health stays ok', async () => {
@@ -911,6 +951,8 @@ describe('public desk reader credentials', () => {
     expect(fn).not.toContain('order=as_of.desc&limit=${PUBLIC_PNL_LIMIT}');
     expect(fn).toContain('closed_at,invalidation_price,invalidation_note,untagged:meta->>untagged&order=updated_at.desc&limit=200');
     expect(fn).toContain("['summary', 'v_ledger_watchdog?select=*']");
+    expect(fn).toContain("Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')");
+    expect(fn).toContain('Authorization: `Bearer ${serviceKey}`');
     expect(fn).toContain("'v_decision_brier_vs_market'");
     expect(fn).toContain("'v_gate_report'");
     expect(fn).toContain("['forecast', 'v_decision_brier_vs_market?");
