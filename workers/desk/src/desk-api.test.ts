@@ -279,6 +279,8 @@ describe('public desk Worker API', () => {
         ontology_freshness: null,
         learning_stalls: [],
         learning_loop_stalled: false,
+        learning_loop_reason: null,
+        lesson_compounding: null,
         research_id_sequences: null,
         research_id_sequence_line: null,
         rules_not_taking: [],
@@ -398,6 +400,68 @@ describe('public desk Worker API', () => {
       watchdog: { unnamed_pass_reversals: typeof reversals };
     };
     expect(pageBody.watchdog.unnamed_pass_reversals).toEqual(reversals);
+  });
+
+  test('lessons that were not folded stall the learning loop and /api/health stays ok', async () => {
+    const compounding = {
+      lessons_7d: 15,
+      playbook_rules_7d: 0,
+      non_rescore_beliefs_7d: 0,
+      open_lessons: 35,
+      open_lessons_older_than_7d: 22,
+      days_since_last_incorporation: 4,
+      stalled: true,
+      reason: '15 lessons this week, none folded into the playbook; 288 came back twice and is still open',
+      ready_to_fold: [{
+        lesson_id: 288,
+        summary: '6/6 streak alone carried no day-0 edge in the AI-drawdown regime.',
+        created_at: '2026-11-26T00:36:34.411251+00:00',
+        open_days: 6,
+        confirmations: 2,
+        confirmation_ids: [293, 298],
+        caveats: [{
+          lesson_id: 300,
+          role: 'refinement' as const,
+          summary: "GTLB miss vs lesson 288's qualifying test.",
+        }],
+      }],
+    };
+    const desk = {
+      ...liveSample,
+      watchdog: {
+        ...emptyLedgerWatchdog(),
+        available: true,
+        lesson_compounding: compounding,
+      },
+    };
+    const response = await handleDeskApi(
+      new Request('https://desk.test/api/health'),
+      env(readerEnv),
+      async () => desk,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json() as {
+      ok: boolean;
+      watchdog: {
+        learning_loop_stalled: boolean;
+        learning_loop_reason: string | null;
+        lesson_compounding: typeof compounding;
+      };
+    };
+    expect(body.ok).toBe(true);
+    expect(body.watchdog.learning_loop_stalled).toBe(true);
+    expect(body.watchdog.learning_loop_reason).toContain('288');
+    expect(body.watchdog.lesson_compounding.ready_to_fold[0]?.lesson_id).toBe(288);
+    const page = await handleDeskApi(
+      new Request('https://desk.test/api/desk'),
+      env(readerEnv),
+      async () => desk,
+    );
+    expect(page.status).toBe(200);
+    const pageBody = await page.json() as {
+      watchdog: { lesson_compounding: typeof compounding };
+    };
+    expect(pageBody.watchdog.lesson_compounding.ready_to_fold[0]?.confirmations).toBe(2);
   });
 
   test('stalled queued tests are counted and /api/health stays ok', async () => {

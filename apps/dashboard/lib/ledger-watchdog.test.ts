@@ -12,8 +12,10 @@ import {
   learningGapHoldingId,
   cameBackLine,
   earningsSheetStaleLine,
+  lessonCompounding,
   mapLedgerWatchdog,
   ontologyFreshnessLine,
+  readyToFoldLine,
   replayActionableBreachChecks,
   researchIdSequenceLine,
   repeatsNeedVerdictLine,
@@ -1201,5 +1203,116 @@ describe('10/8 NBIS and CODA breach replay', () => {
       expect(grant).not.toContain('desk_public_reader');
       expect(grant).not.toContain('authenticated');
     }
+  });
+
+  test('lessons that came back and were not folded stall the loop and keep the ontology stall', () => {
+    const absent = mapLedgerWatchdog({ summary: [{ learning_stalls: [] }] });
+    expect(absent.lesson_compounding).toBeNull();
+    expect(watchdogHealthSummary(absent)).toMatchObject({
+      learning_loop_stalled: false,
+      learning_loop_reason: null,
+      lesson_compounding: null,
+    });
+
+    const quiet = {
+      lessons_7d: 4,
+      playbook_rules_7d: 1,
+      non_rescore_beliefs_7d: 1,
+      open_lessons: 2,
+      open_lessons_older_than_7d: 0,
+      days_since_last_incorporation: 1,
+      ready_to_fold: [],
+      stalled: false,
+      reason: null,
+    };
+    expect(watchdogHealthSummary(mapLedgerWatchdog({
+      summary: [{ lesson_compounding: quiet, learning_stalls: [] }],
+    }))).toMatchObject({
+      learning_loop_stalled: false,
+      learning_loop_reason: null,
+      lesson_compounding: quiet,
+    });
+
+    const foldedNone = {
+      ...quiet,
+      lessons_7d: 15,
+      playbook_rules_7d: 0,
+      non_rescore_beliefs_7d: 0,
+      stalled: true,
+      reason: '15 lessons this week, none folded into the playbook; 288 came back twice and is still open',
+      ready_to_fold: [{
+        lesson_id: 288,
+        summary: '6/6 streak alone carried no day-0 edge in the AI-drawdown regime (confirms 284/285).',
+        created_at: '2026-11-26T00:36:34.411251+00:00',
+        open_days: 6,
+        confirmations: 2,
+        confirmation_ids: [293, 298],
+        caveats: [{
+          lesson_id: 300,
+          role: 'refinement',
+          summary: "GTLB miss vs lesson 288's qualifying test. GTLB was the day's best print but its beat margin was not widening.",
+        }],
+      }],
+    };
+    const stalled = mapLedgerWatchdog({
+      summary: [{ lesson_compounding: foldedNone, learning_stalls: [] }],
+    });
+    const ready = stalled.lesson_compounding?.ready_to_fold[0];
+    expect(ready?.confirmations).toBe(2);
+    expect(ready ? readyToFoldLine(ready) : '').toContain('288 came back twice');
+    expect(ready ? readyToFoldLine(ready) : '').toContain('Caveat: 300');
+    expect(ready ? readyToFoldLine(ready) : '').not.toContain('lineage');
+    const health = watchdogHealthSummary(stalled);
+    expect(health.learning_loop_stalled).toBe(true);
+    expect(health.learning_loop_reason).toBe(foldedNone.reason);
+    expect(health.lesson_compounding?.playbook_rules_7d).toBe(0);
+    expect(health.learning_stalls).toEqual([]);
+
+    const ontologyStill = watchdogHealthSummary(mapLedgerWatchdog({
+      summary: [{
+        learning_stalls: ['A test of earnings gap structure has been waiting 12 trading days. Lessons that depend on it still have no verdict.'],
+        ontology_freshness: {
+          last_first_seen_at: '2026-10-20T00:00:00Z',
+          last_seen_at: '2026-11-01T00:00:00Z',
+          newest_evidence_at: '2026-11-02T00:00:00Z',
+          lag_hours: 1,
+          lagging: false,
+          created_7d: 0,
+          pending: 0,
+          starved: true,
+          learning_loop: true,
+        },
+        lesson_compounding: quiet,
+      }],
+    }));
+    expect(ontologyStill.learning_loop_stalled).toBe(true);
+    expect(ontologyStill.learning_stalls.length).toBeGreaterThan(0);
+    expect(ontologyStill.learning_loop_reason).toBeNull();
+
+    expect(lessonCompounding({ lessons_7d: 1 })).toBeNull();
+    expect(lessonCompounding({
+      ...quiet,
+      ready_to_fold: [{ lesson_id: 12, summary: 'too few', confirmations: 1, caveats: [] }],
+    })?.ready_to_fold).toEqual([]);
+
+    const schema = readFileSync(join(import.meta.dir, '../../../supabase/schemas/111_lesson_compounding.sql'), 'utf8');
+    const migration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261202190000_lesson_compounding.sql'), 'utf8');
+    expect(migration).toBe(schema);
+    expect(schema).toContain('research_lesson_repeats');
+    expect(schema).toContain("lineage_role = 'confirmation'");
+    expect(schema).toContain("lineage_role in ('refinement', 'violation')");
+    expect(schema).toContain("coalesce(b.meta->>'kind', '') = 'playbook_rule'");
+    expect(schema).toContain("is distinct from 'outcome_rescore'");
+    expect(schema).toContain('none folded into the playbook');
+    expect(schema).toContain('came back ');
+    expect(schema).toContain('and is still open');
+    expect(schema).toContain("interval '3 days'");
+    expect(schema).toContain("interval '7 days'");
+    expect(schema).not.toMatch(/\binsert into\b/i);
+    expect(schema).not.toMatch(/\bupdate public\.research_lessons\b/i);
+    expect(schema).toContain('revoke all on function public.lesson_compounding() from public, anon, authenticated, desk_public_reader, quantanamo_worker, oddsborne_worker, bandit_worker');
+    expect(schema).toContain('grant execute on function public.lesson_compounding() to service_role');
+    expect(schema).toContain('as lesson_compounding');
+    expect(schema).not.toMatch(/grant execute on function public\.lesson_compounding\(\) to [^;]*(oddsborne_worker|bandit_worker)/);
   });
 });

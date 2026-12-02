@@ -24,9 +24,11 @@ import {
   earningsSheetStaleLine,
   ontologyFreshnessLine,
   researchIdSequenceLine,
+  readyToFoldLine,
   repeatsNeedVerdictLine,
   ruleNotTakingIsAlarm,
   ruleNotTakingStatusLine,
+  type ReadyToFoldLesson,
   type RuleNotTaking,
 } from '../../lib/ledger-watchdog';
 import {
@@ -171,6 +173,26 @@ function RulesNotTakingList({
   );
 }
 
+function LearnedNotFolded({ rows }: { rows: readonly ReadyToFoldLesson[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section
+      className="books-learned"
+      aria-label="Learned, not yet in the playbook"
+      data-ready-to-fold={rows.length}
+    >
+      <p className="books-section-label">Learned, not yet in the playbook</p>
+      <ul className="books-waiting">
+        {rows.map((row) => (
+          <li key={row.lesson_id} data-ready-lesson={row.lesson_id} data-confirmations={row.confirmations}>
+            <p className="books-note">{readyToFoldLine(row)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CameBack({ id, counts }: { id: number; counts: ReadonlyMap<number, number> }) {
   const line = cameBackLine(counts.get(id));
   if (!line) return null;
@@ -302,6 +324,7 @@ export function BookPanel({
             thesisName={(id) => thesisPlainName(desk, id)}
             unclassifiedRepeats={desk.watchdog?.unclassified_repeats}
           />
+          <LearnedNotFolded rows={desk.watchdog?.lesson_compounding?.ready_to_fold ?? []} />
         </header>
         {books.sections.map((section) => (
           <StewardSection

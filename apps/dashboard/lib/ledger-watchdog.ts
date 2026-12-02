@@ -320,6 +320,44 @@ export type UnnamedPassReversals = {
   rows: UnnamedPassReversalRow[];
 };
 
+/** A later open lesson that narrows the parent, or pushes back on it. */
+export type LessonCompoundingCaveat = {
+  lesson_id: number;
+  role: 'refinement' | 'violation';
+  summary: string;
+};
+
+/**
+ * An open lesson cited again by at least two later confirmations.
+ * `research_lesson_repeats` is the link: the later row's `lineage_role`
+ * is `confirmation`. Caveats are open refinements or violations on that link.
+ */
+export type ReadyToFoldLesson = {
+  lesson_id: number;
+  summary: string;
+  created_at: string | null;
+  open_days: number | null;
+  confirmations: number;
+  confirmation_ids: number[];
+  caveats: LessonCompoundingCaveat[];
+};
+
+/**
+ * Lesson writes versus playbook folds. `stalled` and `reason` come from the
+ * ledger function. A missing column is null, not a quiet zero.
+ */
+export type LessonCompounding = {
+  lessons_7d: number;
+  playbook_rules_7d: number;
+  non_rescore_beliefs_7d: number;
+  open_lessons: number;
+  open_lessons_older_than_7d: number;
+  days_since_last_incorporation: number | null;
+  ready_to_fold: ReadyToFoldLesson[];
+  stalled: boolean;
+  reason: string | null;
+};
+
 /**
  * The sentences already written on the ledger. Absent when the column was
  * not on the row. A blank fact is not a sentence.
@@ -351,6 +389,109 @@ export function unnamedPassReversals(value: unknown): UnnamedPassReversals | nul
     })
     : [];
   return { n, lines, rows };
+}
+
+function caveatRole(value: unknown): LessonCompoundingCaveat['role'] | null {
+  const named = str(value);
+  if (named === 'refinement' || named === 'violation') return named;
+  return null;
+}
+
+function readyToFoldLesson(row: Record<string, unknown>): ReadyToFoldLesson | null {
+  const lessonId = optionalCount(row.lesson_id);
+  const summary = str(row.summary);
+  const confirmations = optionalCount(row.confirmations);
+  if (lessonId === null || lessonId <= 0 || !summary || confirmations === null || confirmations < 2) return null;
+  const openDaysRaw = row.open_days;
+  const openDays = openDaysRaw === null || openDaysRaw === undefined || openDaysRaw === ''
+    ? null
+    : optionalCount(openDaysRaw);
+  if (openDaysRaw !== null && openDaysRaw !== undefined && openDaysRaw !== '' && openDays === null) return null;
+  const caveats: LessonCompoundingCaveat[] = [];
+  for (const item of rows(jsonValue(row.caveats))) {
+    const caveatId = optionalCount(item.lesson_id);
+    const role = caveatRole(item.role);
+    const text = str(item.summary);
+    if (caveatId === null || caveatId <= 0 || !role || !text) continue;
+    caveats.push({ lesson_id: caveatId, role, summary: text });
+  }
+  return {
+    lesson_id: lessonId,
+    summary,
+    created_at: str(row.created_at),
+    open_days: openDays,
+    confirmations,
+    confirmation_ids: idList(row.confirmation_ids),
+    caveats,
+  };
+}
+
+/** Ledger compounding block. Absent when the column was not on the row, or the shape is incomplete. */
+export function lessonCompounding(value: unknown): LessonCompounding | null {
+  const bag = record(jsonValue(value));
+  if (!bag || !('stalled' in bag)) return null;
+  const lessons = optionalCount(bag.lessons_7d);
+  const playbook = optionalCount(bag.playbook_rules_7d);
+  const nonRescore = optionalCount(bag.non_rescore_beliefs_7d);
+  const open = optionalCount(bag.open_lessons);
+  const older = optionalCount(bag.open_lessons_older_than_7d);
+  if (lessons === null || playbook === null || nonRescore === null || open === null || older === null) return null;
+  const daysRaw = bag.days_since_last_incorporation;
+  const days = daysRaw === null || daysRaw === undefined || daysRaw === '' ? null : optionalCount(daysRaw);
+  if (daysRaw !== null && daysRaw !== undefined && daysRaw !== '' && days === null) return null;
+  const ready: ReadyToFoldLesson[] = [];
+  for (const item of rows(jsonValue(bag.ready_to_fold))) {
+    const parsed = readyToFoldLesson(item);
+    if (parsed) ready.push(parsed);
+  }
+  const stalled = flag(bag.stalled);
+  return {
+    lessons_7d: lessons,
+    playbook_rules_7d: playbook,
+    non_rescore_beliefs_7d: nonRescore,
+    open_lessons: open,
+    open_lessons_older_than_7d: older,
+    days_since_last_incorporation: days,
+    ready_to_fold: ready,
+    stalled,
+    reason: stalled ? str(bag.reason) : null,
+  };
+}
+
+function copyLessonCompounding(value: LessonCompounding | null): LessonCompounding | null {
+  if (!value) return null;
+  return {
+    ...value,
+    ready_to_fold: value.ready_to_fold.map((row) => ({
+      ...row,
+      confirmation_ids: [...row.confirmation_ids],
+      caveats: row.caveats.map((caveat) => ({ ...caveat })),
+    })),
+  };
+}
+
+function clipLedgerText(text: string, max: number): string {
+  const trimmed = text.replace(/\s+/g, ' ').trim();
+  if (trimmed.length <= max) return trimmed;
+  const cut = trimmed.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  const head = (space > 40 ? cut.slice(0, space) : cut).replace(/[;,:\s]+$/u, '');
+  return `${head}…`;
+}
+
+/** One calm line: how many times it came back, the lesson's own words, and any caveat. */
+export function readyToFoldLine(row: ReadyToFoldLesson): string {
+  const times = row.confirmations === 2 ? 'twice' : `${row.confirmations} times`;
+  const lead = clipLedgerText(row.summary, 160);
+  const head = lead.length > 0
+    ? `${row.lesson_id} came back ${times}. ${lead}`
+    : `${row.lesson_id} came back ${times}.`;
+  if (row.caveats.length === 0) return head;
+  const notes = row.caveats.map((caveat) => {
+    const text = clipLedgerText(caveat.summary, 120);
+    return text.length > 0 ? `${caveat.lesson_id} ${text}` : String(caveat.lesson_id);
+  });
+  return `${head} Caveat: ${notes.join('; ')}.`;
 }
 
 /**
@@ -666,6 +807,12 @@ export type LedgerWatchdog = {
    * Null when the column is absent. Does not change `ok` on /api/health.
    */
   unnamed_pass_reversals: UnnamedPassReversals | null;
+  /**
+   * Lessons written versus playbook rules written, and open lessons that
+   * came back at least twice. Null when the column is absent. Does not
+   * change `ok` on /api/health.
+   */
+  lesson_compounding: LessonCompounding | null;
   breaches: WatchdogLot[];
   missing: WatchdogLot[];
   issues: WatchdogIssue[];
@@ -701,6 +848,7 @@ export function emptyLedgerWatchdog(): LedgerWatchdog {
     lesson_came_back: null,
     earnings_sheet_stale: null,
     unnamed_pass_reversals: null,
+    lesson_compounding: null,
     breaches: [],
     missing: [],
     issues: [],
@@ -979,6 +1127,9 @@ export function mapLedgerWatchdog(raw: unknown): LedgerWatchdog {
     unnamed_pass_reversals: summary.unnamed_pass_reversals === undefined
       ? null
       : unnamedPassReversals(summary.unnamed_pass_reversals),
+    lesson_compounding: summary.lesson_compounding === undefined
+      ? null
+      : lessonCompounding(summary.lesson_compounding),
     breaches: breachLots,
     missing: rows(bag.missing).map(lot),
     issues: rows(bag.issues).map(issue),
@@ -1216,11 +1367,23 @@ export function watchdogHealthSummary(
    */
   learning_stalls: string[];
   /**
-   * True when a queued test has stalled, or ontology candidates have gone more
-   * than 72 hours without a first-seen while notes are still arriving.
-   * Does not change `ok`.
+   * True when a queued test has stalled, ontology candidates have gone more
+   * than 72 hours without a first-seen while notes are still arriving, or
+   * lessons are not being folded into the playbook. Does not change `ok`.
    */
   learning_loop_stalled: boolean;
+  /**
+   * Plain sentence when lessons are arriving and none were folded, or a
+   * lesson that came back is still open. Null when that compounding stall
+   * is off. The ontology grind keeps its own sentences in `learning_stalls`.
+   * Does not change `ok`.
+   */
+  learning_loop_reason: string | null;
+  /**
+   * Lesson writes versus playbook folds. Null when the column is absent.
+   * Does not change `ok`.
+   */
+  lesson_compounding: LessonCompounding | null;
   /** Sequence versus max(id). Null when the column is absent. Does not change `ok`. */
   research_id_sequences: ResearchIdSequences | null;
   /** Plain sentence when a sequence lags. Null when both are caught up. Does not change `ok`. */
@@ -1255,6 +1418,8 @@ export function watchdogHealthSummary(
   if (ontology_freshness?.learning_loop && learning_stalls.length === 0) {
     learning_stalls.push(ontologyGrindLine(ontology_freshness));
   }
+  const compounding = copyLessonCompounding(w.lesson_compounding);
+  const compoundingStalled = compounding?.stalled === true;
   return {
     watchdog_available: w.available,
     invalidation_breaches: w.invalidation_breaches,
@@ -1277,7 +1442,10 @@ export function watchdogHealthSummary(
     ontology_freshness,
     learning_stalls,
     learning_loop_stalled: learning_stalls.length > 0
-      || ontology_freshness?.learning_loop === true,
+      || ontology_freshness?.learning_loop === true
+      || compoundingStalled,
+    learning_loop_reason: compoundingStalled ? compounding?.reason ?? null : null,
+    lesson_compounding: compounding,
     research_id_sequences: w.research_id_sequences
       ? {
         research_cycles: { ...w.research_id_sequences.research_cycles },

@@ -1457,4 +1457,68 @@ describe('Books page: one section per steward', () => {
     expect(quiet.host.querySelector('[data-pass-reversal="unnamed"]')).toBeNull();
     quiet.unmount();
   });
+
+  test('a lesson that came back twice stays on the book until it is in the playbook', async () => {
+    const payload = desk();
+    payload.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      lesson_compounding: {
+        lessons_7d: 15,
+        playbook_rules_7d: 0,
+        non_rescore_beliefs_7d: 0,
+        open_lessons: 35,
+        open_lessons_older_than_7d: 22,
+        days_since_last_incorporation: 4,
+        stalled: true,
+        reason: '15 lessons this week, none folded into the playbook; 288 came back twice and is still open',
+        ready_to_fold: [{
+          lesson_id: 288,
+          summary: '6/6 streak alone carried no day-0 edge in the AI-drawdown regime (confirms 284/285).',
+          created_at: '2026-11-26T00:36:34.411251+00:00',
+          open_days: 6,
+          confirmations: 2,
+          confirmation_ids: [293, 298],
+          caveats: [{
+            lesson_id: 300,
+            role: 'refinement',
+            summary: "GTLB miss vs lesson 288's qualifying test.",
+          }],
+        }],
+      },
+    };
+    const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const block = view.host.querySelector('[data-ready-to-fold]');
+    expect(block?.textContent).toContain('Learned, not yet in the playbook');
+    const line = view.host.querySelector('[data-ready-lesson="288"]');
+    expect(line?.getAttribute('data-confirmations')).toBe('2');
+    expect(line?.textContent).toContain('288 came back twice');
+    expect(line?.textContent).toContain('6/6 streak alone carried no day-0 edge');
+    expect(line?.textContent).toContain('Caveat: 300');
+    expect(line?.textContent).toContain("GTLB miss vs lesson 288's qualifying test.");
+    expect(line?.textContent).not.toContain('inval');
+    expect(line?.textContent).not.toContain('stated');
+    expect(view.host.querySelector('.books-operator')).toBeNull();
+    view.unmount();
+
+    const empty = desk();
+    empty.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      lesson_compounding: {
+        lessons_7d: 1,
+        playbook_rules_7d: 1,
+        non_rescore_beliefs_7d: 1,
+        open_lessons: 0,
+        open_lessons_older_than_7d: 0,
+        days_since_last_incorporation: 0,
+        stalled: false,
+        reason: null,
+        ready_to_fold: [],
+      },
+    };
+    const quiet = await mount(createElement(BookPanel, { desk: empty, nowIso: AT }));
+    expect(quiet.host.querySelector('[data-ready-to-fold]')).toBeNull();
+    quiet.unmount();
+  });
 });
