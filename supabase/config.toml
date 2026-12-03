@@ -383,6 +383,11 @@ verify_jwt = false
 [functions.steward-rpc]
 verify_jwt = false
 
+# pg_cron posts the project secret key on apikey. That is not a user JWT.
+# The function checks the key itself.
+[functions.symbol-sector-fill]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

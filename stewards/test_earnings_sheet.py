@@ -517,6 +517,25 @@ class EarningsSheet(unittest.TestCase):
         desk = (ROOT / "supabase" / "functions" / "desk-public-rest" / "index.ts").read_text()
         self.assertIn("'v_earnings_sheet_coverage'", desk)
 
+    def test_a_sheet_write_asks_for_sectors_and_a_miss_does_not_fail_it(self):
+        seen = []
+
+        def populate():
+            seen.append("populate")
+            return {"ok": True, "wrote": 1, "no_sector": [], "retry": []}
+
+        report = self.mod.fill_sectors_after_sheet(populate)
+        self.assertEqual(seen, ["populate"])
+        self.assertEqual(report["wrote"], 1)
+
+        def boom():
+            raise RuntimeError("ledger down")
+
+        missed = self.mod.fill_sectors_after_sheet(boom)
+        self.assertFalse(missed["ok"])
+        self.assertIn("RuntimeError", missed["error"])
+        self.assertIn("symbol-sector-fill", (HERE / "quantanamo" / "earnings_sheet.py").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,11 @@ The operator fallback, when this provider has no balance, is source
 robinhood_fundamentals via upsert_symbol_sector. This script does not call
 Robinhood. A symbol that already has a non-null sector from the other source
 keeps that taxonomy; the RPC returns skip kept_existing_source.
+
+The scheduled copy is edge function symbol-sector-fill (pg_cron
+symbol_sector_fill, minute 5 of every sixth hour). earnings_sheet.py
+--execute calls this module after the sheet write. A missing key does not
+fail that sheet.
 """
 from __future__ import annotations
 
