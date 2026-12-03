@@ -16,6 +16,8 @@ SCHEMA = HERE.parent / "supabase" / "schemas" / "105_ontology_sector_membership.
 MIGRATION = HERE.parent / "supabase" / "migrations" / "20261123190000_ontology_sector_membership.sql"
 ROBINHOOD_SCHEMA = HERE.parent / "supabase" / "schemas" / "106_symbol_sector_robinhood_fundamentals.sql"
 ROBINHOOD_MIGRATION = HERE.parent / "supabase" / "migrations" / "20261124190000_symbol_sector_robinhood_fundamentals.sql"
+FILL_SCHEMA = HERE.parent / "supabase" / "schemas" / "112_symbol_sector_fill.sql"
+FILL_MIGRATION = HERE.parent / "supabase" / "migrations" / "20261203190000_symbol_sector_fill.sql"
 EDGE = HERE.parent / "supabase" / "functions" / "steward-rpc" / "index.ts"
 
 
@@ -30,6 +32,27 @@ def load():
 class SymbolSectors(unittest.TestCase):
     def test_schema_file_is_the_migration(self) -> None:
         self.assertEqual(SCHEMA.read_text(), MIGRATION.read_text())
+
+    def test_scheduled_fill_keeps_an_owned_sector_and_names_a_day_old_gap(self) -> None:
+        sql = FILL_MIGRATION.read_text()
+        self.assertEqual(FILL_SCHEMA.read_text(), sql)
+        self.assertIn("ss.sector is not null", sql)
+        self.assertIn("interval '30 days'", sql)
+        self.assertIn("interval '24 hours'", sql)
+        self.assertIn("The oldest gap is %s hours.", sql)
+        self.assertIn("'symbol_sector_fill'", sql)
+        self.assertIn("'5 */6 * * *'", sql)
+        self.assertIn("symbol-sector-fill", sql)
+        self.assertIn("project_url", sql)
+        self.assertIn("secret_key", sql)
+        self.assertIn("FINANCIAL_DATASETS_API_KEY", sql)
+        self.assertNotIn("sb_secret_", sql)
+        for role in ("oddsborne_worker", "bandit_worker"):
+            for line in sql.splitlines():
+                lowered = line.lower()
+                if role in lowered and "grant" in lowered and "revoke" not in lowered:
+                    self.fail(line)
+        self.assertIn("create extension if not exists pg_net with schema extensions", sql)
 
     def test_flat_and_wrapped_facts_keep_the_payload_sector(self) -> None:
         mod = load()

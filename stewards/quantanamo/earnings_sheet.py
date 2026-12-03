@@ -21,7 +21,10 @@ sheet includes Monday AM, and the session before a holiday includes the next
 trading day's AM printers. rank reads the saved responses and prints one
 research_queue row: priority 1, source earnings_sheet, the same shape the autopsy
 sheet uses. --execute writes that row and inserts any calendar symbol that is not
-in public.symbols yet. PLTR is never a candidate.
+in public.symbols yet, then asks symbol_sectors to fill any name that still has
+no sector. That fill does not fail the sheet. PLTR is never a candidate. The
+scheduled fill is edge function symbol-sector-fill, so a sheet written through
+the RPC is not left for an operator either.
 
 A beat is a reported EPS greater than the estimate on that quarter. The last 6
 such quarters, all beats, is beat_history_6of6. Fewer than 6 comparable quarters
@@ -35,12 +38,14 @@ nothing here places an order.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from pathlib import Path
 
 STEWARD = "quantanamo"
 SOURCE = "earnings_sheet"
@@ -1024,8 +1029,34 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(json.dumps({"error": f"{type(exc).__name__}: {str(exc)[:300]}"}))
         return 1
+    if args.execute:
+        out["sector_fill"] = fill_sectors_after_sheet()
     print(json.dumps(out, default=str))
     return 0
+
+
+def fill_sectors_after_sheet(populate=None) -> dict:
+    """After the sheet row is in. A sector miss does not fail the sheet.
+
+    The default path is symbol_sectors.populate: vault, then company facts.
+    A missing key leaves the new names for the cron. Nothing is invented.
+    """
+    try:
+        if populate is None:
+            path = Path(__file__).resolve().parent / "symbol_sectors.py"
+            spec = importlib.util.spec_from_file_location("symbol_sectors_fill", path)
+            if spec is None or spec.loader is None:
+                return {"ok": False, "error": "symbol_sectors.py is not loadable"}
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            report = mod.populate(mod._default_caller, mod._api_key())
+        else:
+            report = populate()
+        if not isinstance(report, dict):
+            return {"ok": False, "error": "sector fill did not return a report"}
+        return report
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
 
 if __name__ == "__main__":

@@ -176,7 +176,8 @@ export type OntologyFreshness = {
   /**
    * Names on a recent lot or earnings sheet with no sector row.
    * `symbols` is present only for a caller that can already read that table.
-   * The public desk publishes the count and the window.
+   * The public desk publishes the count, the window, and the age.
+   * `line` is set when the oldest gap is more than 24 hours.
    */
   sector_gaps?: SectorGapSummary;
   /**
@@ -201,6 +202,15 @@ export type SectorGapSummary = {
   window_days: number;
   /** Sorted tickers, at most 30. Omitted on the public desk. */
   symbols?: string[];
+  /** When the oldest gap first showed up on a lot or a sheet. Null when n is 0. */
+  oldest_at?: string | null;
+  /** Hours since oldest_at. One decimal. Null when n is 0. */
+  oldest_age_hours?: number | null;
+  /**
+   * Set when the oldest gap is more than 24 hours. Names no ticker.
+   * Null when the gaps are younger than that, or there are none.
+   */
+  line?: string | null;
 };
 
 export type OntologyGrindReason = 'sector_gaps' | 'no_new_keys';
@@ -665,6 +675,7 @@ export function ontologyFreshnessDay(value: string | null): string | null {
  * Tickers stay on the service-role read of the same row.
  */
 export function ontologyGrindLine(row: OntologyFreshness): string {
+  if (row.sector_gaps?.line) return row.sector_gaps.line;
   const n = row.sector_gaps?.n;
   if (typeof n === 'number' && n > 0) {
     if (n === 1) {
@@ -693,6 +704,7 @@ export function publishOntologyFreshness(row: OntologyFreshness): OntologyFreshn
  */
 export function ontologyFreshnessLine(row: OntologyFreshness | null): string | null {
   if (!row) return null;
+  if (row.sector_gaps?.line) return row.sector_gaps.line;
   if ('last_run_at' in row || 'proposed' in row) {
     if (row.lagging) {
       const newest = stampMs(row.newest_evidence_at);
@@ -1700,6 +1712,9 @@ function sectorGapSummary(value: unknown): SectorGapSummary | null {
     symbols.sort();
     gaps.symbols = symbols.slice(0, 30);
   }
+  if ('oldest_at' in bag) gaps.oldest_at = freshnessStamp(bag.oldest_at);
+  if ('oldest_age_hours' in bag) gaps.oldest_age_hours = num(bag.oldest_age_hours);
+  if ('line' in bag) gaps.line = str(bag.line);
   return gaps;
 }
 

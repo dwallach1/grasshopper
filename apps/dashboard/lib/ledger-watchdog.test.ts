@@ -408,6 +408,55 @@ describe('ledger watchdog', () => {
     expect(sectorHealth.ontology_freshness?.sector_gaps).toEqual({ n: 24, window_days: 45 });
     expect(sectorHealth.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
     expect(ontologyFreshnessLine(sectorStarved.ontology_freshness)).toContain('24 earnings names have no sector');
+    const aged = mapLedgerWatchdog({
+      summary: [{
+        ontology_freshness: {
+          last_first_seen_at: '2026-12-01T16:05:00.000Z',
+          last_seen_at: '2026-12-03T16:05:00.000Z',
+          newest_evidence_at: '2026-12-03T16:05:00.000Z',
+          last_run_at: '2026-12-03T18:15:00.000Z',
+          evidence_through: '2026-12-03T16:05:00.000Z',
+          considered: 279,
+          proposed: 4,
+          skipped: 275,
+          lag_hours: 0.2,
+          lagging: false,
+          created_7d: 4,
+          pending: 4,
+          starved: false,
+          learning_loop: false,
+          sector_gaps: {
+            n: 2,
+            window_days: 45,
+            symbols: ['ZZQZ', 'AEO'],
+            oldest_at: '2026-12-01T16:00:00+00:00',
+            oldest_age_hours: 50.4,
+            line: '2 earnings names have no sector. The oldest gap is 50.4 hours.',
+          },
+        },
+      }],
+    });
+    expect(aged.ontology_freshness?.sector_gaps).toEqual({
+      n: 2,
+      window_days: 45,
+      symbols: ['AEO', 'ZZQZ'],
+      oldest_at: '2026-12-01T16:00:00+00:00',
+      oldest_age_hours: 50.4,
+      line: '2 earnings names have no sector. The oldest gap is 50.4 hours.',
+    });
+    const agedHealth = watchdogHealthSummary(aged);
+    expect(agedHealth.ontology_freshness?.sector_gaps).toEqual({
+      n: 2,
+      window_days: 45,
+      oldest_at: '2026-12-01T16:00:00+00:00',
+      oldest_age_hours: 50.4,
+      line: '2 earnings names have no sector. The oldest gap is 50.4 hours.',
+    });
+    expect(agedHealth.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
+    expect(ontologyFreshnessLine(aged.ontology_freshness)).toBe(
+      '2 earnings names have no sector. The oldest gap is 50.4 hours.',
+    );
+    expect(agedHealth.watchdog_available).toBe(true);
     expect(assembleDeskBookHealth(
       { watchdog: starvedLoop } as unknown as DeskPayload,
       Date.parse('2026-11-19T18:20:00Z'),

@@ -751,6 +751,48 @@ describe('public desk Worker API', () => {
       sector_gaps: { n: 24, window_days: 45 },
     });
     expect(healthBody.watchdog.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
+    const agedLine = '2 earnings names have no sector. The oldest gap is 50.4 hours.';
+    const agedHealth = await handleDeskApi(
+      new Request('https://desk.test/api/health'),
+      env(readerEnv),
+      async () => ({
+        ...payload,
+        watchdog: {
+          ...payload.watchdog,
+          learning_stalls: [],
+          ontology_freshness: {
+            ...ontologyFreshness,
+            learning_loop: false,
+            proposed: 4,
+            sector_gaps: {
+              n: 2,
+              window_days: 45,
+              symbols: ['ZZQZ'],
+              oldest_at: '2026-12-01T16:00:00+00:00',
+              oldest_age_hours: 50.4,
+              line: agedLine,
+            },
+          },
+        },
+      }),
+    );
+    const agedBody = await agedHealth.json() as {
+      ok: boolean;
+      watchdog: {
+        ontology_freshness: {
+          sector_gaps?: { n: number; line?: string; symbols?: string[]; oldest_age_hours?: number };
+        } | null;
+      };
+    };
+    expect(agedBody.ok).toBe(true);
+    expect(agedBody.watchdog.ontology_freshness?.sector_gaps).toEqual({
+      n: 2,
+      window_days: 45,
+      oldest_at: '2026-12-01T16:00:00+00:00',
+      oldest_age_hours: 50.4,
+      line: agedLine,
+    });
+    expect(agedBody.watchdog.ontology_freshness?.sector_gaps).not.toHaveProperty('symbols');
     const desk = await handleDeskApi(
       new Request('https://desk.test/api/desk'),
       env(readerEnv),
