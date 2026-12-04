@@ -2,6 +2,16 @@
 
 Versioned copies of the bookmark sweep QUANTANAMO runs at the end of every scan. `sync_box.sh` restores them to `/workspace/bookmark-ingest/`. Those two scripts are standard library only; outputs (`sql/`, `out/`, `pages/`) stay on the box.
 
+## Line watch
+
+`line_watch.py` is the regular-hours check of each open equity lot against its own exit line. On each poll the price is the regular-session low since the last poll: minute bars in that window, or the day's low since the previous check when that low's time is known (or the previous check was at or before the session open). A print at or below the line is a line exit. The printed run notes name the bar and its timestamp (`trigger_bar`, `trigger_at`). A premarket or after-hours print is not an exit; the lot is `review_at_open` and the gap is judged on the next regular-session trade. With no regular-session bar, the check compares the last trade and says so. The script does not place an order.
+
+```bash
+python3 stewards/quantanamo/line_watch.py judge payload.json
+```
+
+`payload.json` carries `lots` (`id`, `symbol`, `invalidation_price`, `opened_at`), `last_poll_at`, `now`, and `bars` / `last_trades` / `session_lows` keyed by symbol. Prices are strings. `judge` prints the run notes and exits 0.
+
 ## Equity pass marks
 
 `pass_marks.py` prices logged equity skips once the 5th regular NYSE session has closed. `portfolio_exposure` and `broker_fills` only carry tickers QUANTANAMO owns or traded, so without this writer the resolver leaves those rows at `resolve_status = no_mark_yet`.
