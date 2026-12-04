@@ -74,6 +74,7 @@ else
     "$here/quantanamo/classify.py:$box/bookmark-ingest/classify.py"
     "$here/quantanamo/emit_b64.py:$box/bookmark-ingest/emit_b64.py"
     "$here/quantanamo/pass_marks.py:$box/quantanamo/pass_marks.py"
+    "$here/quantanamo/line_watch.py:$box/quantanamo/line_watch.py"
     "$here/quantanamo/earnings_implied.py:$box/quantanamo/earnings_implied.py"
     "$here/quantanamo/earnings_sheet.py:$box/quantanamo/earnings_sheet.py"
     "$here/quantanamo/symbol_sectors.py:$box/quantanamo/symbol_sectors.py"
