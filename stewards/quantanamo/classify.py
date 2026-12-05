@@ -273,18 +273,31 @@ def emit_sql(posts: list[dict], page_tag: str) -> str:
             }
         )
 
+    # RETURNING stays insert-only. A repeat id is already stored; child symbol
+    # and url rows must not be rebuilt from that conflict.
+    id_list = ", ".join(f"({sql_str(str(post['id']))})" for post in posts)
     ins = f"""
-WITH ins AS (
+WITH incoming(id) AS (
+  VALUES {id_list}
+),
+already AS (
+  SELECT b.id
+  FROM bookmarks b
+  JOIN incoming i ON i.id = b.id
+),
+ins AS (
 INSERT INTO bookmarks (
   id, author_id, created_at, fetched_at, text, raw_json,
   market_score, is_market_related,
   classification_model, classification_prompt_version, classification_output, classified_at
 ) VALUES
 {','.join(rows)}
-ON CONFLICT (id) DO NOTHING
+ON CONFLICT (id) DO UPDATE SET fetched_at = excluded.fetched_at
 RETURNING id
 )
-SELECT id FROM ins;
+SELECT ins.id
+FROM ins
+WHERE NOT EXISTS (SELECT 1 FROM already a WHERE a.id = ins.id);
 
 select public.propose_ontology_candidates();
 """

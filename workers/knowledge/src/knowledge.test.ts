@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bookmarkFromUnknown, asSmallint, claimRowsForPersist } from './bookmarks';
+import { bookmarkFromUnknown, asSmallint, claimRowsForPersist, persistCoreRows, type XBookmarkPayload } from './bookmarks';
+import type { Database } from './database';
 import { CaptureSchema, repeatNeedsLineageRole } from './capture';
 import {
   parseClaimInvestigation,
@@ -375,5 +376,159 @@ describe('worker knowledge primitives', () => {
     expect(documentTypeFor('application/pdf', 'https://example.com/filing.pdf')).toBe('filing');
     expect(objectPathFor('a'.repeat(64), 'filing', '2026-08-24T12:00:00Z', 'application/pdf', 'https://example.com/a.pdf'))
       .toBe(`filing/2026/08/${'a'.repeat(64)}.pdf`);
+  });
+});
+
+type StoredBookmark = Record<string, unknown> & {
+  id: string;
+  fetched_at: string;
+  text: string;
+  classification_output: { bucket: string };
+  classification_model: string;
+  market_score: number;
+};
+
+function bookmarkLedger(seed: StoredBookmark[]) {
+  const rows = new Map<string, StoredBookmark>(seed.map((row) => [row.id, { ...row, classification_output: { ...row.classification_output } }]));
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const database: Database = {
+    async query(sql) {
+      statements.push({ sql });
+      if (sql.includes("insert into runs")) return [{ id: '7' }] as never;
+      return [];
+    },
+    async execute(sql, values) {
+      statements.push({ sql, values });
+      const flat = sql.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (flat.includes('insert into bookmarks(')) {
+        const incoming = JSON.parse(String(values?.[0])) as Array<Record<string, unknown>>;
+        const setClause = flat.split('on conflict(id) do update set')[1] ?? '';
+        const setColumns = setClause.split(',').map((part) => part.split('=')[0]?.trim()).filter(Boolean);
+        for (const row of incoming) {
+          const id = String(row.id);
+          const existing = rows.get(id);
+          if (!existing) {
+            rows.set(id, row as StoredBookmark);
+            continue;
+          }
+          for (const column of setColumns) {
+            if (column in row) (existing as Record<string, unknown>)[column] = row[column];
+          }
+        }
+        return incoming.length;
+      }
+      if (flat.startsWith('update bookmarks set')) {
+        const setClause = flat.slice('update bookmarks set'.length, flat.indexOf(' where'));
+        const setColumns = setClause.split(',').map((part) => part.split('=')[0]?.trim()).filter(Boolean);
+        const ids = (values?.[0] ?? []) as string[];
+        const fetchedAt = values?.[1];
+        for (const id of ids) {
+          const existing = rows.get(id);
+          if (!existing) continue;
+          if (setColumns.includes('fetched_at')) existing.fetched_at = String(fetchedAt);
+          for (const column of setColumns) {
+            if (column !== 'fetched_at') (existing as Record<string, unknown>)[column] = 'changed';
+          }
+        }
+        return ids.length;
+      }
+      return 0;
+    },
+  };
+  return { rows, statements, database };
+}
+
+function classifiedPull(id: string, text: string, bucket: string): ClassifiedBookmark {
+  return {
+    bookmark: { id, text },
+    createdAt: '2026-12-01T00:00:00Z',
+    text,
+    symbols: [],
+    marketScore: 12,
+    claim: null,
+    matches: [],
+    candidates: [],
+    classificationOutput: { bucket } as ClassifiedBookmark['classificationOutput'],
+  };
+}
+
+describe('bookmark fetch clock', () => {
+  const fetchedAt = '2026-12-05T16:00:00Z';
+
+  function payload(bookmarks: Array<{ id: string; text: string }>): XBookmarkPayload {
+    return { fetchedAt, user: { id: 'reader' }, bookmarks };
+  }
+
+  test('an all-duplicate pull advances fetched_at and leaves classification untouched', async () => {
+    const ledger = bookmarkLedger([{
+      id: 'old-1',
+      fetched_at: '2026-01-01T00:00:00Z',
+      text: 'stored claim',
+      classification_output: { bucket: 'supply' },
+      classification_model: 'old-model',
+      market_score: 7,
+    }, {
+      id: 'old-2',
+      fetched_at: '2026-01-02T00:00:00Z',
+      text: 'second claim',
+      classification_output: { bucket: 'noise' },
+      classification_model: 'old-model',
+      market_score: 3,
+    }]);
+    await persistCoreRows(ledger.database, payload([
+      { id: 'old-1', text: 'stored claim rewritten' },
+      { id: 'old-2', text: 'second claim rewritten' },
+      { id: 'old-1', text: 'stored claim rewritten' },
+    ]), [], new Map());
+
+    expect(ledger.rows.get('old-1')).toMatchObject({
+      fetched_at: fetchedAt,
+      text: 'stored claim',
+      classification_output: { bucket: 'supply' },
+      classification_model: 'old-model',
+      market_score: 7,
+    });
+    expect(ledger.rows.get('old-2')).toMatchObject({
+      fetched_at: fetchedAt,
+      text: 'second claim',
+      classification_output: { bucket: 'noise' },
+      market_score: 3,
+    });
+    const touch = ledger.statements.find((statement) => statement.sql.startsWith('update bookmarks set'));
+    expect(touch?.sql).toBe('update bookmarks set fetched_at=$2::timestamptz where id=any($1::text[])');
+    expect(touch?.values).toEqual([['old-1', 'old-2'], fetchedAt]);
+  });
+
+  test('a mixed pull inserts the new rows and touches the existing ones', async () => {
+    const ledger = bookmarkLedger([{
+      id: 'old-1',
+      fetched_at: '2026-01-01T00:00:00Z',
+      text: 'stored claim',
+      classification_output: { bucket: 'supply' },
+      classification_model: 'old-model',
+      market_score: 7,
+    }]);
+    const created = classifiedPull('new-1', 'fresh $AAPL earnings', 'earnings');
+    await persistCoreRows(ledger.database, payload([
+      { id: 'old-1', text: 'stored claim rewritten' },
+      { id: 'new-1', text: 'fresh $AAPL earnings' },
+    ]), [created], new Map());
+
+    expect(ledger.rows.get('old-1')).toMatchObject({
+      fetched_at: fetchedAt,
+      text: 'stored claim',
+      classification_output: { bucket: 'supply' },
+      classification_model: 'old-model',
+      market_score: 7,
+    });
+    expect(ledger.rows.get('new-1')).toMatchObject({
+      id: 'new-1',
+      fetched_at: fetchedAt,
+      text: 'fresh $AAPL earnings',
+      classification_output: { bucket: 'earnings' },
+      market_score: 12,
+    });
+    const touch = ledger.statements.find((statement) => statement.sql.startsWith('update bookmarks set'));
+    expect(touch?.values?.[0]).toEqual(['old-1', 'new-1']);
   });
 });
