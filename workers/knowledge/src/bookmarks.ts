@@ -261,7 +261,15 @@ export function claimRowsForPersist(classified: ClassifiedBookmark[]): Array<{
     }));
 }
 
-async function persistCoreRows(
+function fetchedBookmarkIds(payload: XBookmarkPayload): string[] {
+  const ids = new Set<string>();
+  for (const bookmark of payload.bookmarks) {
+    if (bookmark.id.length > 0) ids.add(bookmark.id);
+  }
+  return [...ids];
+}
+
+export async function persistCoreRows(
   database: Database,
   payload: XBookmarkPayload,
   classified: ClassifiedBookmark[],
@@ -320,6 +328,17 @@ async function persistCoreRows(
       investigation_output=excluded.investigation_output,
       investigated_at=excluded.investigated_at
   `, [JSON.stringify(bookmarkRows)]);
+
+  // A pull of bookmarks already stored used to skip the row, so fetched_at
+  // stayed put and the ledger looked stale. Move that clock for every id in
+  // this payload and leave classification columns alone.
+  const fetchedIds = fetchedBookmarkIds(payload);
+  if (fetchedIds.length > 0) {
+    await database.execute(
+      'update bookmarks set fetched_at=$2::timestamptz where id=any($1::text[])',
+      [fetchedIds, payload.fetchedAt],
+    );
+  }
 
   const urlMap = new Map<string, { bookmark_id: string; url: string; expanded_url: string | null; display_url: string | null }>();
   for (const item of classified) for (const url of item.bookmark.entities?.urls || []) {

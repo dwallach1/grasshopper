@@ -49,9 +49,20 @@ def emit_b64_sql(posts):
     recs, symbol_rows, url_rows, summary = rows_payload(posts)
     blob = json.dumps(recs, ensure_ascii=False, separators=(",", ":")).encode()
     b64 = base64.b64encode(blob).decode()
+    # RETURNING stays insert-only. A repeat id is already stored; child symbol
+    # and url rows must not be rebuilt from that conflict.
     sql = f"""
 WITH payload AS (
   SELECT convert_from(decode('{b64}', 'base64'), 'utf8')::jsonb AS j
+),
+incoming AS (
+  SELECT rec->>'id' AS id
+  FROM payload, jsonb_array_elements(payload.j) rec
+),
+already AS (
+  SELECT b.id
+  FROM bookmarks b
+  JOIN incoming i ON i.id = b.id
 ),
 ins AS (
   INSERT INTO bookmarks (
@@ -73,10 +84,12 @@ ins AS (
     rec->'classification_output',
     now()
   FROM payload, jsonb_array_elements(payload.j) rec
-  ON CONFLICT (id) DO NOTHING
+  ON CONFLICT (id) DO UPDATE SET fetched_at = excluded.fetched_at
   RETURNING id
 )
-SELECT id FROM ins;
+SELECT ins.id
+FROM ins
+WHERE NOT EXISTS (SELECT 1 FROM already a WHERE a.id = ins.id);
 
 select public.propose_ontology_candidates();
 """
