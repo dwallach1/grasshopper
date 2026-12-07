@@ -244,7 +244,7 @@ begin
   v_role := coalesce(
     nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
     case when v_claims is not null then v_claims::jsonb->>'role' end,
-    pg_catalog.session_user
+    session_user
   );
   if v_role not in ('quantanamo_worker', 'service_role', 'postgres', 'supabase_admin') then
     raise exception 'not_steward' using errcode = '42501';
