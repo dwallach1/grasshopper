@@ -22,13 +22,17 @@ import {
   cameBackCounts,
   cameBackLine,
   earningsSheetStaleLine,
+  agingLessonsLine,
+  NEEDS_DISPOSITION_SHOWN,
+  needsDispositionLine,
+  needsDispositionMoreLine,
   ontologyFreshnessLine,
   researchIdSequenceLine,
   readyToFoldLine,
   repeatsNeedVerdictLine,
   ruleNotTakingIsAlarm,
   ruleNotTakingStatusLine,
-  type ReadyToFoldLesson,
+  type LessonCompounding,
   type RuleNotTaking,
 } from '../../lib/ledger-watchdog';
 import {
@@ -173,22 +177,38 @@ function RulesNotTakingList({
   );
 }
 
-function LearnedNotFolded({ rows }: { rows: readonly ReadyToFoldLesson[] }) {
-  if (rows.length === 0) return null;
+function LearnedNotFolded({ compounding }: { compounding: LessonCompounding | null | undefined }) {
+  const rows = compounding?.ready_to_fold ?? [];
+  const waiting = (compounding?.needs_disposition ?? []).slice(0, NEEDS_DISPOSITION_SHOWN);
+  const aging = agingLessonsLine(compounding);
+  const more = needsDispositionMoreLine(compounding?.needs_disposition_n ?? compounding?.needs_disposition?.length, waiting.length);
+  if (rows.length === 0 && waiting.length === 0 && !aging) return null;
+  const older = compounding?.open_lessons_older_than_14d;
   return (
     <section
       className="books-learned"
       aria-label="Learned, not yet in the playbook"
       data-ready-to-fold={rows.length}
+      data-open-older-than-14d={typeof older === 'number' ? older : undefined}
+      data-needs-disposition={waiting.length}
     >
       <p className="books-section-label">Learned, not yet in the playbook</p>
-      <ul className="books-waiting">
-        {rows.map((row) => (
-          <li key={row.lesson_id} data-ready-lesson={row.lesson_id} data-confirmations={row.confirmations}>
-            <p className="books-note">{readyToFoldLine(row)}</p>
-          </li>
-        ))}
-      </ul>
+      {aging ? <p className="books-note" data-aging-lessons="1">{aging}</p> : null}
+      {rows.length || waiting.length ? (
+        <ul className="books-waiting">
+          {waiting.map((row) => (
+            <li key={row.lesson_id} data-needs-lesson={row.lesson_id} data-open-days={row.open_days}>
+              <p className="books-note">{needsDispositionLine(row)}</p>
+            </li>
+          ))}
+          {more ? <li data-needs-more="1"><p className="books-note">{more}</p></li> : null}
+          {rows.map((row) => (
+            <li key={`ready-${row.lesson_id}`} data-ready-lesson={row.lesson_id} data-confirmations={row.confirmations}>
+              <p className="books-note">{readyToFoldLine(row)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -324,7 +344,7 @@ export function BookPanel({
             thesisName={(id) => thesisPlainName(desk, id)}
             unclassifiedRepeats={desk.watchdog?.unclassified_repeats}
           />
-          <LearnedNotFolded rows={desk.watchdog?.lesson_compounding?.ready_to_fold ?? []} />
+          <LearnedNotFolded compounding={desk.watchdog?.lesson_compounding} />
         </header>
         {books.sections.map((section) => (
           <StewardSection

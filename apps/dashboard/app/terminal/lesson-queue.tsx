@@ -217,7 +217,7 @@ function LessonCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const open = !row.incorporated && !scored && !earningsBound;
+  const open = !row.incorporated && !row.retired_at && !scored && !earningsBound;
   const chip = lessonDeskChip({ incorporated: row.incorporated, scored, earningsBound });
 
   async function act() {

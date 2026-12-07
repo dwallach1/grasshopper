@@ -352,9 +352,30 @@ export type ReadyToFoldLesson = {
   caveats: LessonCompoundingCaveat[];
 };
 
+/** The oldest lesson that is still open: not incorporated and not retired. */
+export type OldestOpenLesson = {
+  lesson_id: number;
+  summary: string;
+  created_at: string | null;
+  open_days: number;
+};
+
 /**
- * Lesson writes versus playbook folds. `stalled` and `reason` come from the
- * ledger function. A missing column is null, not a quiet zero.
+ * An open lesson older than two weeks that no later lesson cites.
+ * It never got a second case, so it still needs a test or to be set aside.
+ */
+export type NeedsDispositionLesson = {
+  lesson_id: number;
+  summary: string;
+  created_at: string | null;
+  open_days: number;
+};
+
+/**
+ * Lesson writes versus playbook folds, plus lessons that have sat open.
+ * `stalled` and `reason` come from the ledger function. A missing column is
+ * null, not a quiet zero. Age fields added after the first compounding
+ * block stay null when that payload did not send them.
  */
 export type LessonCompounding = {
   lessons_7d: number;
@@ -362,7 +383,14 @@ export type LessonCompounding = {
   non_rescore_beliefs_7d: number;
   open_lessons: number;
   open_lessons_older_than_7d: number;
+  open_lessons_older_than_14d: number | null;
+  open_lessons_older_than_30d: number | null;
+  /** Open lessons older than two weeks, as of a week ago. Null when the payload omitted it. */
+  open_lessons_older_than_14d_prior_week: number | null;
   days_since_last_incorporation: number | null;
+  oldest_open_lesson: OldestOpenLesson | null;
+  needs_disposition_n: number | null;
+  needs_disposition: NeedsDispositionLesson[];
   ready_to_fold: ReadyToFoldLesson[];
   stalled: boolean;
   reason: string | null;
@@ -455,16 +483,62 @@ export function lessonCompounding(value: unknown): LessonCompounding | null {
     if (parsed) ready.push(parsed);
   }
   const stalled = flag(bag.stalled);
+  const needs: NeedsDispositionLesson[] = [];
+  for (const item of rows(jsonValue(bag.needs_disposition))) {
+    const parsed = needsDispositionLesson(item);
+    if (parsed) needs.push(parsed);
+  }
   return {
     lessons_7d: lessons,
     playbook_rules_7d: playbook,
     non_rescore_beliefs_7d: nonRescore,
     open_lessons: open,
     open_lessons_older_than_7d: older,
+    open_lessons_older_than_14d: optionalPresentCount(bag, 'open_lessons_older_than_14d'),
+    open_lessons_older_than_30d: optionalPresentCount(bag, 'open_lessons_older_than_30d'),
+    open_lessons_older_than_14d_prior_week: optionalPresentCount(bag, 'open_lessons_older_than_14d_prior_week'),
     days_since_last_incorporation: days,
+    oldest_open_lesson: oldestOpenLesson(bag.oldest_open_lesson),
+    needs_disposition_n: optionalPresentCount(bag, 'needs_disposition_n'),
+    needs_disposition: needs,
     ready_to_fold: ready,
     stalled,
     reason: stalled ? str(bag.reason) : null,
+  };
+}
+
+/** A count the ledger sent, or null when that key was not on the row. */
+function optionalPresentCount(bag: Record<string, unknown>, key: string): number | null {
+  if (!(key in bag) || bag[key] === null || bag[key] === undefined || bag[key] === '') return null;
+  return optionalCount(bag[key]);
+}
+
+function needsDispositionLesson(row: Record<string, unknown>): NeedsDispositionLesson | null {
+  const lessonId = optionalCount(row.lesson_id);
+  const summary = str(row.summary);
+  const openDays = optionalCount(row.open_days);
+  if (lessonId === null || lessonId <= 0 || !summary || openDays === null) return null;
+  return {
+    lesson_id: lessonId,
+    summary,
+    created_at: str(row.created_at),
+    open_days: openDays,
+  };
+}
+
+function oldestOpenLesson(value: unknown): OldestOpenLesson | null {
+  if (value === null || value === undefined) return null;
+  const row = record(jsonValue(value));
+  if (!row) return null;
+  const lessonId = optionalCount(row.lesson_id);
+  const summary = str(row.summary);
+  const openDays = optionalCount(row.open_days);
+  if (lessonId === null || lessonId <= 0 || !summary || openDays === null) return null;
+  return {
+    lesson_id: lessonId,
+    summary,
+    created_at: str(row.created_at),
+    open_days: openDays,
   };
 }
 
@@ -472,6 +546,8 @@ function copyLessonCompounding(value: LessonCompounding | null): LessonCompoundi
   if (!value) return null;
   return {
     ...value,
+    oldest_open_lesson: value.oldest_open_lesson ? { ...value.oldest_open_lesson } : null,
+    needs_disposition: (value.needs_disposition ?? []).map((row) => ({ ...row })),
     ready_to_fold: value.ready_to_fold.map((row) => ({
       ...row,
       confirmation_ids: [...row.confirmation_ids],
@@ -488,6 +564,58 @@ function clipLedgerText(text: string, max: number): string {
   const head = (space > 40 ? cut.slice(0, space) : cut).replace(/[;,:\s]+$/u, '');
   return `${head}…`;
 }
+
+const NEEDS_DISPOSITION_SHOWN = 3;
+
+/**
+ * How many lessons are still open after two weeks, in the book's own words.
+ * Absent when the ledger did not send the count, or none have sat that long.
+ */
+export function agingLessonsLine(row: Pick<
+  LessonCompounding,
+  'open_lessons_older_than_14d' | 'open_lessons_older_than_30d' | 'open_lessons_older_than_14d_prior_week' | 'oldest_open_lesson'
+> | null | undefined): string | null {
+  const n = row?.open_lessons_older_than_14d;
+  if (n === null || n === undefined || n < 1) return null;
+  const head = n === 1
+    ? '1 lesson is still open after two weeks'
+    : `${n} lessons are still open after two weeks`;
+  const month = row?.open_lessons_older_than_30d;
+  const monthClause = month === 1
+    ? ', 1 of them for more than a month'
+    : month !== null && month !== undefined && month > 1
+      ? `, ${month} of them for more than a month`
+      : '';
+  const prior = row?.open_lessons_older_than_14d_prior_week;
+  const grew = prior !== null && prior !== undefined && n > prior
+    ? `, up from ${prior} a week ago`
+    : '';
+  const oldest = row?.oldest_open_lesson;
+  const oldestClause = oldest && oldest.lesson_id > 0
+    ? `. The oldest is ${oldest.lesson_id}, open ${oldest.open_days} ${oldest.open_days === 1 ? 'day' : 'days'}`
+    : '';
+  return `${head}${monthClause}${grew}${oldestClause}.`;
+}
+
+/** One lesson that never came back, in its own words. */
+export function needsDispositionLine(row: NeedsDispositionLesson): string {
+  const days = row.open_days === 1 ? '1 day' : `${row.open_days} days`;
+  const lead = clipLedgerText(row.summary, 160);
+  const head = `${row.lesson_id} has been open ${days} and never came back.`;
+  return lead.length > 0 ? `${head} ${lead}` : head;
+}
+
+/** How many of those lessons the book is not quoting. Absent when the list fits. */
+export function needsDispositionMoreLine(total: number | null | undefined, shown: number): string | null {
+  if (total === null || total === undefined || !Number.isFinite(total)) return null;
+  const rest = Math.trunc(total) - shown;
+  if (rest < 1) return null;
+  return rest === 1
+    ? '1 more has also had no second case.'
+    : `${rest} more have also had no second case.`;
+}
+
+export { NEEDS_DISPOSITION_SHOWN };
 
 /** One calm line: how many times it came back, the lesson's own words, and any caveat. */
 export function readyToFoldLine(row: ReadyToFoldLesson): string {
@@ -1385,10 +1513,10 @@ export function watchdogHealthSummary(
    */
   learning_loop_stalled: boolean;
   /**
-   * Plain sentence when lessons are arriving and none were folded, or a
-   * lesson that came back is still open. Null when that compounding stall
-   * is off. The ontology grind keeps its own sentences in `learning_stalls`.
-   * Does not change `ok`.
+   * Plain sentence when lessons are arriving and none were folded, a
+   * lesson that came back is still open, or lessons older than two weeks
+   * are piling up. Null when that compounding stall is off. The ontology
+   * grind keeps its own sentences in `learning_stalls`. Does not change `ok`.
    */
   learning_loop_reason: string | null;
   /**

@@ -291,6 +291,10 @@ const LessonSchema = z
     summary: z.string(),
     market_regime: z.string().nullable(),
     incorporated: Bool,
+    retired_at: z.union([z.string(), z.date(), z.null()]).optional().transform((value) => {
+      if (value === undefined || value === null || value === '') return null;
+      return requireIso(value, 'retired_at');
+    }),
     created_at: Timestamp,
   })
   .passthrough();

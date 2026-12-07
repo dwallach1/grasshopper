@@ -15,6 +15,8 @@ import {
   lessonCompounding,
   mapLedgerWatchdog,
   ontologyFreshnessLine,
+  agingLessonsLine,
+  needsDispositionLine,
   readyToFoldLine,
   replayActionableBreachChecks,
   researchIdSequenceLine,
@@ -1363,5 +1365,86 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(schema).toContain('grant execute on function public.lesson_compounding() to service_role');
     expect(schema).toContain('as lesson_compounding');
     expect(schema).not.toMatch(/grant execute on function public\.lesson_compounding\(\) to [^;]*(oddsborne_worker|bandit_worker)/);
+
+    const aging = {
+      ...quiet,
+      open_lessons: 46,
+      open_lessons_older_than_7d: 25,
+      open_lessons_older_than_14d: 18,
+      open_lessons_older_than_30d: 6,
+      open_lessons_older_than_14d_prior_week: 9,
+      oldest_open_lesson: {
+        lesson_id: 142,
+        summary: 'On 10/20 the guide decided every beat.',
+        created_at: '2026-10-20T00:00:00.000Z',
+        open_days: 47,
+      },
+      needs_disposition_n: 14,
+      needs_disposition: [{
+        lesson_id: 142,
+        summary: 'On 10/20 the guide decided every beat. EPS beats with a guide cut went both ways.',
+        created_at: '2026-10-20T00:00:00.000Z',
+        open_days: 47,
+      }],
+      stalled: true,
+      reason: '18 lessons are still open after two weeks, 6 of them for more than a month, up from 9 a week ago. The oldest is 142, open 47 days',
+    };
+    const aged = mapLedgerWatchdog({
+      summary: [{ lesson_compounding: aging, learning_stalls: [] }],
+    });
+    expect(aged.lesson_compounding?.open_lessons_older_than_14d).toBe(18);
+    expect(aged.lesson_compounding?.open_lessons_older_than_30d).toBe(6);
+    expect(aged.lesson_compounding?.oldest_open_lesson?.lesson_id).toBe(142);
+    expect(aged.lesson_compounding?.needs_disposition).toHaveLength(1);
+    expect(agingLessonsLine(aged.lesson_compounding)).toBe(
+      '18 lessons are still open after two weeks, 6 of them for more than a month, up from 9 a week ago. The oldest is 142, open 47 days.',
+    );
+    const waitingLine = aged.lesson_compounding?.needs_disposition[0]
+      ? needsDispositionLine(aged.lesson_compounding.needs_disposition[0])
+      : '';
+    expect(waitingLine).toContain('142 has been open 47 days and never came back');
+    expect(waitingLine).toContain('On 10/20 the guide decided every beat');
+    expect(waitingLine).not.toContain('lineage');
+    expect(waitingLine).not.toContain('disposition');
+    expect(agingLessonsLine(aged.lesson_compounding)).not.toContain('stalled');
+    const agedHealth = watchdogHealthSummary(aged);
+    expect(agedHealth.learning_loop_stalled).toBe(true);
+    expect(agedHealth.learning_loop_reason).toContain('18 lessons are still open after two weeks');
+    expect(lessonCompounding(quiet)?.open_lessons_older_than_14d).toBeNull();
+    expect(lessonCompounding(quiet)?.needs_disposition).toEqual([]);
+    expect(agingLessonsLine(lessonCompounding(quiet))).toBeNull();
+
+    const disposition = readFileSync(join(import.meta.dir, '../../../supabase/schemas/113_lesson_disposition.sql'), 'utf8');
+    const dispositionMigration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261207190000_lesson_disposition.sql'), 'utf8');
+    expect(dispositionMigration).toBe(disposition);
+    expect(disposition).toContain('retired_at is null');
+    expect(disposition).toContain("interval '14 days'");
+    expect(disposition).toContain("interval '30 days'");
+    expect(disposition).toContain("interval '21 days'");
+    expect(disposition).toContain('open_lessons_older_than_14d > 10');
+    expect(disposition).toContain('lessons are still open after two weeks');
+    expect(disposition).toContain('of them for more than a month');
+    expect(disposition).toContain('up from ');
+    expect(disposition).toContain('a week ago');
+    expect(disposition).toContain('The oldest is ');
+    expect(disposition).toContain('needs_disposition');
+    expect(disposition).toContain("lineage_role = 'confirmation'");
+    expect(disposition).toContain('c.n >= 2');
+    expect(disposition).toContain("raise exception 'lesson_retired'");
+    expect(disposition).toContain('private.retire_research_lesson');
+    expect(disposition).toContain('public.retire_research_lesson');
+    expect(disposition).toContain('security definer');
+    expect(disposition).toContain('security invoker');
+    expect(disposition).toContain("set search_path = ''");
+    expect(disposition).toContain("'expired_seed'");
+    expect(disposition).toContain("'killed_by_test'");
+    expect(disposition).toContain("'superseded'");
+    expect(disposition).toContain('grant execute on function public.retire_research_lesson(bigint, text, bigint, bigint)');
+    expect(disposition).toContain('to quantanamo_worker, service_role');
+    expect(disposition).toContain('revoke all on function public.retire_research_lesson(bigint, text, bigint, bigint)');
+    expect(disposition).toContain('from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker');
+    expect(disposition).not.toMatch(/grant execute on function (?:public|private)\.retire_research_lesson\([\s\S]*?\)\s+to [^;]*(anon|authenticated|oddsborne_worker|bandit_worker|desk_public_reader)/);
+    expect(disposition).not.toMatch(/delete from public\.research_lessons/i);
+    expect(disposition).toContain('/api/health not-ok');
   });
 });

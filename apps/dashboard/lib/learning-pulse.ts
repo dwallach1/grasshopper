@@ -53,7 +53,7 @@ export function assembleLearningPulse(desk: DeskPayload): LearningPulse {
   const forecast = forecastVsMarketLines(desk.scorecard?.forecast ?? [], retiredStewardSlugs(desk));
   return {
     to_review: leanPendingCandidates(desk.ontology_candidates ?? []).length,
-    lessons_open: lessons.filter((row) => !row.incorporated && !scored.has(String(row.id)) && !earningsBound.has(String(row.id))).length,
+    lessons_open: lessons.filter((row) => !row.incorporated && !row.retired_at && !scored.has(String(row.id)) && !earningsBound.has(String(row.id))).length,
     lessons_incorporated: lessons.filter((row) => row.incorporated || earningsBound.has(String(row.id))).length,
     beliefs_in_force: assemblePlaybookRules(desk.beliefs ?? []).length,
     open_books: live.length,

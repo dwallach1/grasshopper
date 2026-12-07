@@ -409,6 +409,12 @@ describe('public desk Worker API', () => {
       non_rescore_beliefs_7d: 0,
       open_lessons: 35,
       open_lessons_older_than_7d: 22,
+      open_lessons_older_than_14d: null,
+      open_lessons_older_than_30d: null,
+      open_lessons_older_than_14d_prior_week: null,
+      oldest_open_lesson: null,
+      needs_disposition_n: null,
+      needs_disposition: [],
       days_since_last_incorporation: 4,
       stalled: true,
       reason: '15 lessons this week, none folded into the playbook; 288 came back twice and is still open',
@@ -1057,6 +1063,9 @@ describe('public desk reader credentials', () => {
     expect(fn).not.toContain('order=as_of.desc&limit=${PUBLIC_PNL_LIMIT}');
     expect(fn).toContain('closed_at,invalidation_price,invalidation_note,untagged:meta->>untagged&order=updated_at.desc&limit=200');
     expect(fn).toContain("['summary', 'v_ledger_watchdog?select=*']");
+    expect(fn).toContain('retired_at,created_at');
+    expect(fn).toContain('desk_lessons_retired_at_absent');
+    expect(fn).toContain('LESSONS_BEFORE_RETIREMENT_QUERY');
     expect(fn).toContain("Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')");
     expect(fn).toContain('Authorization: `Bearer ${serviceKey}`');
     expect(fn).toContain("'v_decision_brier_vs_market'");

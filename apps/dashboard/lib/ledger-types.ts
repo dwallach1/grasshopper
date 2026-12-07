@@ -156,6 +156,8 @@ export type LessonRow = {
   summary: string;
   market_regime: string | null;
   incorporated: boolean;
+  /** Set when the lesson was retired. Absent on a payload from before that column. */
+  retired_at?: string | null;
   created_at: string;
 };
 

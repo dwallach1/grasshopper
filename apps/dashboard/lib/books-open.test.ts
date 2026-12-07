@@ -1469,6 +1469,12 @@ describe('Books page: one section per steward', () => {
         non_rescore_beliefs_7d: 0,
         open_lessons: 35,
         open_lessons_older_than_7d: 22,
+        open_lessons_older_than_14d: null,
+        open_lessons_older_than_30d: null,
+        open_lessons_older_than_14d_prior_week: null,
+        oldest_open_lesson: null,
+        needs_disposition_n: null,
+        needs_disposition: [],
         days_since_last_incorporation: 4,
         stalled: true,
         reason: '15 lessons this week, none folded into the playbook; 288 came back twice and is still open',
@@ -1511,6 +1517,12 @@ describe('Books page: one section per steward', () => {
         non_rescore_beliefs_7d: 1,
         open_lessons: 0,
         open_lessons_older_than_7d: 0,
+        open_lessons_older_than_14d: 0,
+        open_lessons_older_than_30d: 0,
+        open_lessons_older_than_14d_prior_week: 0,
+        oldest_open_lesson: null,
+        needs_disposition_n: 0,
+        needs_disposition: [],
         days_since_last_incorporation: 0,
         stalled: false,
         reason: null,
@@ -1520,5 +1532,74 @@ describe('Books page: one section per steward', () => {
     const quiet = await mount(createElement(BookPanel, { desk: empty, nowIso: AT }));
     expect(quiet.host.querySelector('[data-ready-to-fold]')).toBeNull();
     quiet.unmount();
+  });
+
+  test('lessons that sat two weeks with no second case stay on the book', async () => {
+    const payload = desk();
+    payload.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      lesson_compounding: {
+        lessons_7d: 27,
+        playbook_rules_7d: 4,
+        non_rescore_beliefs_7d: 5,
+        open_lessons: 46,
+        open_lessons_older_than_7d: 25,
+        open_lessons_older_than_14d: 18,
+        open_lessons_older_than_30d: 6,
+        open_lessons_older_than_14d_prior_week: 9,
+        days_since_last_incorporation: 0,
+        oldest_open_lesson: {
+          lesson_id: 142,
+          summary: 'On 10/20 the guide decided every beat.',
+          created_at: '2026-10-20T00:00:00.000Z',
+          open_days: 47,
+        },
+        needs_disposition_n: 14,
+        needs_disposition: [
+          {
+            lesson_id: 142,
+            summary: 'On 10/20 the guide decided every beat. EPS beats with a guide cut went both ways.',
+            created_at: '2026-10-20T00:00:00.000Z',
+            open_days: 47,
+          },
+          {
+            lesson_id: 147,
+            summary: 'Biggest takeable miss CRL +9.3% (3.1x volume, new high, no own news).',
+            created_at: '2026-10-21T00:00:00.000Z',
+            open_days: 46,
+          },
+          {
+            lesson_id: 150,
+            summary: 'Biggest takeable named-print miss: POOL 10/22 AM +14.5% (2.8x) on a 1% beat.',
+            created_at: '2026-10-22T00:00:00.000Z',
+            open_days: 45,
+          },
+          {
+            lesson_id: 155,
+            summary: 'Biggest miss 10/23: RHI +21.8% (4.0x) on a 10/22 PM 4% beat.',
+            created_at: '2026-10-23T00:00:00.000Z',
+            open_days: 44,
+          },
+        ],
+        stalled: true,
+        reason: '18 lessons are still open after two weeks, 6 of them for more than a month, up from 9 a week ago. The oldest is 142, open 47 days',
+        ready_to_fold: [],
+      },
+    };
+    const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const block = view.host.querySelector('[data-ready-to-fold]');
+    expect(block?.getAttribute('data-open-older-than-14d')).toBe('18');
+    expect(block?.textContent).toContain('Learned, not yet in the playbook');
+    expect(block?.textContent).toContain('18 lessons are still open after two weeks, 6 of them for more than a month, up from 9 a week ago.');
+    expect(block?.textContent).toContain('The oldest is 142, open 47 days.');
+    expect(view.host.querySelector('[data-needs-lesson="142"]')?.textContent).toContain('never came back');
+    expect(view.host.querySelector('[data-needs-lesson="142"]')?.textContent).toContain('On 10/20 the guide decided every beat');
+    expect(view.host.querySelector('[data-needs-lesson="155"]')).toBeNull();
+    expect(block?.textContent).toContain('11 more have also had no second case.');
+    expect(block?.textContent).not.toContain('lineage');
+    expect(block?.textContent).not.toContain('disposition');
+    expect(view.host.querySelector('.books-operator')).toBeNull();
+    view.unmount();
   });
 });

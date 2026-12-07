@@ -156,10 +156,10 @@ function lessonPhrase(summary: string): string {
 }
 
 function lessonDependsOn(
-  lesson: Pick<LessonRow, 'incorporated' | 'thesis_id' | 'test_id' | 'cycle_id' | 'summary'>,
+  lesson: Pick<LessonRow, 'incorporated' | 'thesis_id' | 'test_id' | 'cycle_id' | 'summary'> & { retired_at?: string | null },
   test: { id: number; cycleId: number; thesisId: string },
 ): boolean {
-  if (lesson.incorporated) return false;
+  if (lesson.incorporated || lesson.retired_at) return false;
   if (lesson.thesis_id !== test.thesisId) return false;
   if (lesson.test_id === test.id) return true;
   const named = namedTestIds(lesson.summary);
