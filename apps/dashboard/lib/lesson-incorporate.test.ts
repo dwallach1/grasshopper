@@ -24,6 +24,7 @@ function lesson(id: number, extra: Partial<LessonRow> = {}): LessonRow {
     summary: extra.summary ?? `lesson ${id}`,
     market_regime: extra.market_regime ?? null,
     incorporated: extra.incorporated ?? false,
+    retired_at: extra.retired_at ?? null,
     created_at: extra.created_at ?? AT,
   };
 }
@@ -60,6 +61,13 @@ describe('lesson incorporate queue', () => {
     expect(ranked.slice(0, 3).every((row) => !row.incorporated)).toBe(true);
     expect(ranked.slice(3).every((row) => row.incorporated)).toBe(true);
     expect(openLessonCount(ranked)).toBe(3);
+    const setAside = lesson(8, {
+      incorporated: false,
+      retired_at: '2026-12-07T00:00:00.000Z',
+      created_at: '2026-10-20T00:00:00.000Z',
+    });
+    expect(openLessonCount([...rows, setAside])).toBe(3);
+    expect(rankLessonsForDesk([...rows, setAside]).slice(0, 3).map((row) => row.id)).toEqual([37, 36, 3]);
     expect(LESSON_QUEUE_CAP).toBe(40);
   });
 
@@ -92,6 +100,7 @@ describe('lesson incorporate queue', () => {
     expect(incorporateHttpError('not_operator').status).toBe(403);
     expect(incorporateHttpError('lesson_not_found')).toMatchObject({ status: 404 });
     expect(incorporateHttpError('lesson_required').status).toBe(400);
+    expect(incorporateHttpError('lesson_retired')).toMatchObject({ status: 409 });
   });
 
   test('SQL writes playbook_rule beliefs, not a parallel table', async () => {
@@ -106,6 +115,7 @@ describe('lesson incorporate queue', () => {
     expect(sql).toContain("meta->>'kind', '') = 'playbook_rule'");
     expect(sql).toContain("'source', 'operator_incorporate'");
     expect(sql).toContain("incorporated = true");
+    expect(sql).toContain("raise exception 'lesson_retired'");
     expect(sql).toContain('belief_updates_playbook_lesson_idx');
     expect(sql).not.toMatch(/grant execute on function public\.incorporate_research_lesson[\s\S]*to anon/);
     expect(sql).not.toContain('create table');

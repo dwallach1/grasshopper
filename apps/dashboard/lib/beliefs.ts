@@ -296,10 +296,11 @@ export function earningsBoundLessonIds(
 
 /** Still waiting on a person. A bound earnings print and a scored close are not. */
 export function lessonNeedsDecision(
-  lesson: Pick<LessonRow, 'id' | 'incorporated'>,
+  lesson: Pick<LessonRow, 'id' | 'incorporated'> & { retired_at?: string | null },
   scored: ReadonlySet<string>,
   earningsBound: ReadonlySet<string>,
 ): boolean {
+  if (lesson.retired_at) return false;
   const id = String(lesson.id);
   return !lesson.incorporated && !scored.has(id) && !earningsBound.has(id);
 }

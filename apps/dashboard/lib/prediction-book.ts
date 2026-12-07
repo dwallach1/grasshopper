@@ -376,7 +376,7 @@ export function deskLessons(desk: DeskPayload, thesisId?: string): DeskLessonLin
       thesis_id: row.thesis_id,
       kind: row.lesson_type,
       regime: row.market_regime,
-      pending: !row.incorporated,
+      pending: !row.incorporated && !row.retired_at,
       summary: row.summary,
     }));
   const prediction: DeskLessonLine[] = predictionDesk(desk).notes

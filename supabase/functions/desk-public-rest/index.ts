@@ -171,7 +171,7 @@ const REQUIRED: Array<[string, string]> = [
   ['automations', 'codex_automations?select=id,name,status,rrule,model,next_run_at,last_run_at&order=status.asc,name.asc'],
   ['catalysts', 'catalysts?select=id,thesis_id,symbol,catalyst_type,event_date,summary,source,status,created_at&order=event_date.asc,created_at.desc'],
   ['queue', 'research_queue?select=id,priority,status,topic,reason,source,created_at,updated_at&order=priority.desc,created_at.desc'],
-  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&order=created_at.desc,id.desc'],
+  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&order=created_at.desc,id.desc'],
   ['postmortems', 'postmortems?select=id,trade_proposal_id,thesis_id,created_at,outcome,lesson&order=created_at.desc,id.desc&limit=40'],
   ['cycles', 'research_cycles?select=id,external_key,thesis_id,hypothesis,preregistered_outcome,preregistered_at,stage,status,iteration,market_regime&order=updated_at.desc,id.desc'],
   ['tests', 'strategy_tests?select=id,external_key,cycle_id,variant_label,status,total_return,max_drawdown,deflated_sharpe,cost_multiplier,stress_regime,failure_reason,autopsy,tested_at,price_source,window_start,window_end,symbols,params_json&order=tested_at.desc,id.desc'],
@@ -332,6 +332,32 @@ async function restGet(query: string, optional = false): Promise<unknown[]> {
 
 function queryTable(query: string): string {
   return query.split('?')[0] ?? '';
+}
+
+const LESSONS_BEFORE_RETIREMENT_QUERY =
+  'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&order=created_at.desc,id.desc';
+
+/**
+ * The retirement column is new. A 400 means that migration is not applied yet.
+ * Keep the previous select so the phone still loads. Any other failure is real.
+ */
+async function loadResearchLessons(query: string, failures: string[]): Promise<unknown[]> {
+  try {
+    return await restGet(query);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'unknown';
+    if (message.includes(':400')) {
+      console.error(JSON.stringify({ event: 'desk_lessons_retired_at_absent', error: message }));
+      return restGetNoted(LESSONS_BEFORE_RETIREMENT_QUERY, failures);
+    }
+    if (CORE_TABLES.has(queryTable(query))) throw error;
+    failures.push(message);
+    console.error(JSON.stringify({
+      event: 'desk_public_rest_section_failed',
+      error: message,
+    }));
+    return [];
+  }
 }
 
 /**
@@ -537,7 +563,12 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     const pmPnlCols = mode === 'public' ? PM_PNL_PUBLIC_COLS : PM_PNL_COLS;
     const memePnlCols = mode === 'public' ? MEME_PNL_PUBLIC_COLS : MEME_PNL_COLS;
     const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows] = await Promise.all([
-      Promise.all(tables.map(async ([key, query]) => [key, await restGetNoted(query, failures)] as const)),
+      Promise.all(tables.map(async ([key, query]) => [
+        key,
+        key === 'lessons'
+          ? await loadResearchLessons(query, failures)
+          : await restGetNoted(query, failures),
+      ] as const)),
       loadBeliefRows(OTHER_BELIEFS_QUERY, failures),
       objectFrom(mode === 'public' ? publicPm(since) : PM),
       objectFrom(mode === 'public' ? publicMeme(since) : MEME),

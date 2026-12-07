@@ -32,6 +32,22 @@ A lesson that cites an older one sets `lineage_role` when it is written: `violat
 
 `active_playbook_rules` then surfaces every playbook row still in force for that thesis and book. A newer row replaces an older one only when it names that row in `meta.supersedes`, or the older row is withdrawn. Stewards load that before size.
 
+## Retire an open lesson
+
+Incorporate is one disposition. The other is retirement: the lesson leaves the open book and does not become a playbook rule. The row stays.
+
+```sql
+select public.retire_research_lesson(142, 'expired_seed');
+select public.retire_research_lesson(147, 'superseded', 288);
+select public.retire_research_lesson(150, 'killed_by_test', null, 42);
+```
+
+`p_reason` is `expired_seed` (no confirming case), `superseded` (the third argument is the later lesson id), or `killed_by_test` (the fourth argument is the strategy test id). A second call with the same disposition returns `replayed: true`. A different disposition raises `already_retired`. An incorporated lesson raises `already_incorporated`. Incorporate of a retired lesson raises `lesson_retired`.
+
+`quantanamo_worker` and `service_role` can execute it. Anon, the public desk, authenticated operators, `oddsborne_worker`, and `bandit_worker` cannot. The call does not write a belief and does not change a rule in force.
+
+A retired lesson is not open. `lesson_compounding` stops counting it. The book line "Learned, not yet in the playbook" names how many lessons are still open after two weeks, and the oldest ones that never came back.
+
 ## Public phone
 
 Read-only. `desk-public-rest` `/bundle/public` already selects `lessons` (`PUBLIC_KEYS` includes `lessons`). The pulse also needs `beliefs`, `candidates`, `positions`, and the nested pm/meme position bags — those keys are already on `/bundle/public`. Worker deploy ≠ Edge Function deploy. This change does not need a function redeploy unless those keys are missing on a stale function.

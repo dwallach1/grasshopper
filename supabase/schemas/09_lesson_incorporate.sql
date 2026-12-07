@@ -55,6 +55,9 @@ begin
   if not found then
     raise exception 'lesson_not_found' using errcode = 'P0002';
   end if;
+  if v_lesson.retired_at is not null then
+    raise exception 'lesson_retired' using errcode = 'P0001';
+  end if;
 
   select b.id into v_belief_id
     from public.belief_updates b
@@ -141,7 +144,7 @@ end;
 $$;
 
 comment on function private.incorporate_research_lesson(bigint) is
-  'Ledger-operator incorporate: mark research_lessons.incorporated and write a playbook_rule belief. Idempotent. Public phone cannot call this.';
+  'Ledger-operator incorporate: mark research_lessons.incorporated and write a playbook_rule belief. Refuses a retired lesson. Idempotent. Does not delete the row. Public phone cannot call this.';
 
 revoke all on function private.incorporate_research_lesson(bigint) from public, anon;
 grant execute on function private.incorporate_research_lesson(bigint)

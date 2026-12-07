@@ -121,6 +121,30 @@ async function loadBeliefRows(auth: DeskRestAuth): Promise<JsonObjectRow[]> {
   return playbook.length ? mergeBeliefSources(other, playbook) : limited;
 }
 
+const LESSONS_ORDER = 'order=created_at.desc,id.desc';
+const LESSONS_QUERY =
+  `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&${LESSONS_ORDER}`;
+const LESSONS_QUERY_BEFORE_RETIREMENT =
+  `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&${LESSONS_ORDER}`;
+
+/**
+ * Prefer the retirement column. Before that migration the column is absent
+ * and PostgREST answers 400; keep the previous select so the book still loads.
+ */
+async function loadResearchLessons(auth: DeskRestAuth): Promise<JsonObjectRow[]> {
+  try {
+    return await restRows(LESSONS_QUERY, auth);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (!message.includes('failed: 400')) throw error;
+    console.error(JSON.stringify({
+      event: 'ledger_lessons_retired_at_absent',
+      error: message,
+    }));
+    return restRows(LESSONS_QUERY_BEFORE_RETIREMENT, auth);
+  }
+}
+
 async function restOptional(path: string, auth: DeskRestAuth): Promise<JsonObjectRow[]> {
   try {
     return await restRows(path, auth);
@@ -182,7 +206,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restRows('codex_automations?select=id,name,status,rrule,model,next_run_at,last_run_at&order=status.asc,name.asc', auth),
     restRows('catalysts?select=id,thesis_id,symbol,catalyst_type,event_date,summary,source,status,created_at&order=event_date.asc,created_at.desc', auth),
     restRows('research_queue?select=id,priority,status,topic,reason,source,created_at,updated_at&order=priority.desc,created_at.desc', auth),
-    restRows('research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&order=created_at.desc,id.desc', auth),
+    loadResearchLessons(auth),
     restRows('postmortems?select=id,trade_proposal_id,thesis_id,created_at,outcome,lesson&order=created_at.desc,id.desc&limit=40', auth),
     restRows('research_cycles?select=id,external_key,thesis_id,hypothesis,preregistered_outcome,preregistered_at,stage,status,iteration,market_regime&order=updated_at.desc,id.desc', auth),
     restRows('strategy_tests?select=id,external_key,cycle_id,variant_label,status,total_return,max_drawdown,deflated_sharpe,cost_multiplier,stress_regime,failure_reason,autopsy,tested_at,price_source,window_start,window_end,symbols,params_json&order=tested_at.desc,id.desc', auth),
