@@ -517,6 +517,32 @@ class EarningsSheet(unittest.TestCase):
         desk = (ROOT / "supabase" / "functions" / "desk-public-rest" / "index.ts").read_text()
         self.assertIn("'v_earnings_sheet_coverage'", desk)
 
+    def test_sheet_insert_advances_a_lagging_identity(self):
+        # research_queue_id_seq sat behind max(id) and the insert hit research_queue_pkey.
+        # setval(greatest(...)) runs before that insert. Grants stay where they were.
+        latest = ROOT / "supabase" / "schemas" / "114_equity_pass_ticker_and_queue_seq.sql"
+        mig = ROOT / "supabase" / "migrations" / "20261208024500_equity_pass_ticker_and_queue_seq.sql"
+        sql = latest.read_text()
+        self.assertEqual(sql, mig.read_text())
+        fn = sql[sql.index("create or replace function public.steward_write_earnings_sheet(p jsonb)"):]
+        fn = fn[:fn.index("create or replace function public.steward_pending_decision_marks")]
+        self.assertLess(fn.index("pg_catalog.setval"), fn.index("insert into public.research_queue"))
+        self.assertIn("greatest(", fn)
+        self.assertIn("research_queue_id_seq", fn)
+        self.assertIn("case when s.is_called then s.last_value else s.last_value - 1 end", fn)
+        grant = re.search(r"grant execute on function public\.steward_write_earnings_sheet\(jsonb\) to ([^;]+);", fn)
+        self.assertIsNotNone(grant)
+        self.assertEqual(grant.group(1), "quantanamo_worker, service_role")
+        self.assertIn("revoke all on function public.steward_write_earnings_sheet(jsonb) from oddsborne_worker, bandit_worker;", fn)
+        for line in sql.splitlines():
+            if line.lower().startswith("grant "):
+                self.assertNotIn("desk_public_reader", line)
+        decision = sql[sql.index("create or replace function public.steward_log_decision(p jsonb)"):]
+        decision = decision[:decision.index("$$;")]
+        self.assertIn("EQUITY is the asset class, not a ticker", decision)
+        self.assertIn("security invoker", decision)
+        self.assertNotIn("security definer", decision)
+
     def test_a_sheet_write_asks_for_sectors_and_a_miss_does_not_fail_it(self):
         seen = []
 
