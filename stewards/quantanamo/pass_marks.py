@@ -334,11 +334,33 @@ def load_snapshot(ticker: str, horizon: datetime, now: datetime, api_key: str) -
     return snapshot_mark(snap if isinstance(snap, dict) else body if isinstance(body, dict) else None, horizon, now)
 
 
+def ticker_for_pass(row: dict) -> str | None:
+    """Symbol the horizon mark prices. EQUITY is the asset class, not a ticker.
+
+    meta.symbol, or a symbol field on the pending row, is the ticker in that case.
+    None when the row names neither, so the caller does not fetch or write a price.
+    """
+    instrument = str(row.get("instrument") or "").strip()
+    meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
+    symbol = str(row.get("symbol") or meta.get("symbol") or "").strip()
+    if instrument.upper() == "EQUITY":
+        if not symbol or symbol.upper() == "EQUITY":
+            return None
+        return symbol.upper()
+    if instrument:
+        return instrument
+    if symbol and symbol.upper() != "EQUITY":
+        return symbol.upper()
+    return None
+
+
 def price_pass(p: dict, api_key: str | None, now: datetime) -> dict:
     """Daily close when it is published; snapshot only after the grace; retry on transport errors."""
-    ticker = str(p.get("instrument") or "").strip()
+    ticker = ticker_for_pass(p)
     horizon = parse_ts(p.get("horizon_at"))
-    if not ticker or horizon is None:
+    if ticker is None or horizon is None:
+        if str(p.get("instrument") or "").strip().upper() == "EQUITY":
+            return {"action": "error", "error": "pending row instrument is EQUITY and meta.symbol is empty"}
         return {"action": "error", "error": "pending row missing instrument or horizon_at"}
     if not api_key:
         return {"action": "retry", "errors": ["financialdatasets: FINANCIAL_DATASETS_API_KEY not set"]}

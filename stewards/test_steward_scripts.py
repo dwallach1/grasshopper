@@ -257,6 +257,24 @@ class StewardScripts(unittest.TestCase):
         self.assertEqual(snap["source"], "financialdatasets_prices_snapshot")
         self.assertGreaterEqual(snap["observed_at"], horizon)
         row = {"decision_id": "d1", "instrument": "AAA", "horizon_at": "2026-10-12T20:00:00Z"}
+        with mock.patch.object(mod, "load_daily", side_effect=AssertionError("priced the asset class")):
+            unnamed = mod.price_pass(
+                {"decision_id": "d1", "instrument": "EQUITY", "horizon_at": "2026-10-12T20:00:00Z"},
+                "k", horizon)
+            lower = mod.price_pass(
+                {"decision_id": "d1", "instrument": "equity", "horizon_at": "2026-10-12T20:00:00Z",
+                 "meta": {"symbol": "EQUITY"}},
+                "k", horizon)
+        self.assertEqual(unnamed["action"], "error")
+        self.assertIn("EQUITY", unnamed["error"])
+        self.assertEqual(lower["action"], "error")
+        with mock.patch.object(mod, "load_daily", return_value={"none": "no bar yet"}) as daily:
+            named = mod.price_pass(
+                {"decision_id": "d1", "instrument": "EQUITY", "horizon_at": "2026-10-12T20:00:00Z",
+                 "meta": {"symbol": "kfy"}},
+                "k", horizon + timedelta(hours=1))
+        self.assertEqual(daily.call_args.args[0], "KFY")
+        self.assertEqual(named["action"], "retry")
         with mock.patch.object(mod, "load_daily", return_value={"none": "no bar yet"}), \
              mock.patch.object(mod, "load_snapshot", side_effect=AssertionError("snapshot during grace")):
             early_pass = mod.price_pass(row, "k", horizon + timedelta(hours=1))
