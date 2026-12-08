@@ -9,6 +9,7 @@
  * a missing mark or P/L stays missing, never invented.
  */
 import { assembleBookHoldings, type BookHolding } from './book-holdings';
+import { closedClipChipLabel } from './closed-clip-feedback';
 import { assembleDeskBookHealth, type DeskBookAlert } from './desk-book-health';
 import { assembleLeaderboard } from './desk-leaderboard';
 import type { DeskPayload, EquityEarningsRow, LessonRow } from './ledger-types';
@@ -52,6 +53,8 @@ export type BooksLot = {
   earnings: string | null;
   /** Closed lot past the learning-loop grace with no lesson or belief after the close. */
   lesson_waiting: boolean;
+  /** Equity close: `lesson #N`, `belief`, or `needs lesson`. Null when disposed or not an equity clip. */
+  clip_chip: string | null;
   track: BooksTrack;
 };
 
@@ -631,6 +634,20 @@ export function assembleStewardBooks(desk: DeskPayload, nowMs: number): StewardB
       ? plainThesisName(thesis?.name ?? holding.thesis_name ?? holding.thesis_id, holding.thesis_id)
       : untaggedWhy(holding);
     const copy = holding.id.startsWith('pm:') ? pmCopy.get(holding.id.slice(3)) : undefined;
+    const episodeId = holding.life === 'closed' && holding.venue === 'equity' && holding.id.startsWith('eq-closed:')
+      ? holding.id.slice('eq-closed:'.length)
+      : '';
+    const disposed = episodeId
+      ? (desk.clip_dispositions ?? []).some((row) => row.episode_id === episodeId)
+      : false;
+    const clipChip = episodeId
+      ? closedClipChipLabel({
+        episodeId,
+        lessons: desk.lessons ?? [],
+        beliefs: desk.beliefs ?? [],
+        disposed,
+      })
+      : null;
     return {
       holding,
       name: copy?.name || holding.name,
@@ -639,7 +656,8 @@ export function assembleStewardBooks(desk: DeskPayload, nowMs: number): StewardB
       why,
       exit: holding.life === 'live' ? exitLine(holding) : null,
       earnings: earningsForHolding(desk, holding, nowMs),
-      lesson_waiting: holding.life === 'closed' && gapIds.has(holding.id),
+      lesson_waiting: holding.life === 'closed' && holding.venue !== 'equity' && gapIds.has(holding.id),
+      clip_chip: clipChip,
       track: holding.thesis_id ? trackRecord(scores.get(holding.thesis_id)) : trackRecord(null),
     };
   };

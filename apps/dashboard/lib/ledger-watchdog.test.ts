@@ -1447,4 +1447,25 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(disposition).not.toMatch(/delete from public\.research_lessons/i);
     expect(disposition).toContain('/api/health not-ok');
   });
+
+  test('closed clip feedback is copied onto health and stays absent until the column is there', () => {
+    const absent = mapLedgerWatchdog({ summary: [{ open_lots: 1 }] });
+    expect(absent.closed_clip_feedback).toBeNull();
+    expect(watchdogHealthSummary(absent).closed_clip_feedback).toBeNull();
+    const feedback = {
+      closed_14d: 8,
+      with_lesson: 1,
+      with_belief: 1,
+      missing_after_1_trading_day: [
+        { symbol: 'BURL', closed_at: '2026-12-03T14:36:24.943Z', thesis_id: 'earnings_gap_structure' },
+      ],
+    };
+    const mapped = mapLedgerWatchdog({
+      summary: [{ open_lots: 1, closed_clip_feedback: feedback, learning_gaps: { quantanamo: 1, oddsborne: 0, bandit: 0, lots: [] } }],
+    });
+    expect(mapped.closed_clip_feedback).toEqual(feedback);
+    expect(watchdogHealthSummary(mapped).closed_clip_feedback).toEqual(feedback);
+    expect(watchdogHealthSummary(mapped).closed_clip_feedback).not.toBe(mapped.closed_clip_feedback);
+    expect(mapLedgerWatchdog({ summary: [{ closed_clip_feedback: { closed_14d: 1 } }] }).closed_clip_feedback).toBeNull();
+  });
 });

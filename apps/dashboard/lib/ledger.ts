@@ -1,4 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
+import { mapClipDispositions } from './closed-clip-feedback';
 import { z } from 'zod';
 
 import {
@@ -235,7 +236,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       `,
       sql`
         select id, cycle_id, test_id, thesis_id, lesson_type, summary, market_regime,
-               incorporated, created_at
+               incorporated, episode_id, created_at
         from public.research_lessons
         order by created_at desc, id desc
       `,
@@ -400,7 +401,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       ),
     ]);
 
-    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows] = await Promise.all([
+    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
       loadPredictionMarkets(sql),
       loadMemeCoins(sql),
       loadTeam(sql),
@@ -409,6 +410,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       loadEarnings(sql),
       loadLessonWaits(sql),
       loadShadows(sql),
+      loadClipDispositions(sql),
     ]);
     return {
       ...withScorecard(assembleDesk('postgres', decorateDesk(theses, symbols, {
@@ -454,6 +456,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
     }, prediction, meme, team)), scorecard, watchdog, earnings),
       lesson_waits: mapLessonWaits(lessonWaits),
       shadows: mapShadowCandidates(shadows),
+      clip_dispositions: mapClipDispositions(clipDispositions),
     };
   } finally {
     await sql.end({ timeout: 5 });
@@ -464,6 +467,22 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
  * Score columns land in migration 20261019220000. Before that, the select
  * fails and the Book line stays off. The rest of the desk still loads.
  */
+async function loadClipDispositions(sql: Sql): Promise<JsonObjectRow[]> {
+  try {
+    return await sql`
+      select episode_id::text, reason, lesson_id
+      from public.closed_clip_dispositions
+    ` as JsonObjectRow[];
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'ledger_view_skipped',
+      view: 'closed_clip_dispositions',
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return [];
+  }
+}
+
 async function loadShadows(sql: Sql): Promise<JsonObjectRow[]> {
   return viewRows('v_shadow_candidates', sql`
     select candidate_key, lesson_id, test_id, thesis_id, steward, kind,

@@ -568,6 +568,7 @@ function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }
         <span className={`books-lot-pnl ${pnlClass(pnl.sign)}`}>{pnl.text}</span>
       </span>
       <span className="books-lot-why">{lotLine(lot)}</span>
+      {lot.clip_chip ? <span className="books-clip-chip">{lot.clip_chip}</span> : null}
     </button>
   );
 }
@@ -688,10 +689,11 @@ function BooksDetail({
             <p className="books-note"><b>Exit plan</b> {h.invalidation.note}</p>
           ) : null}
           {h.note ? <p className="books-note">{h.note}</p> : null}
-          {h.life === 'closed' && lot?.lesson_waiting ? (
+          {h.life === 'closed' && lot?.lesson_waiting && !lot.clip_chip ? (
             <p className="books-note is-muted">No lesson written yet.</p>
           ) : null}
-          {h.life === 'closed' && h.clip_note ? (
+          {lot?.clip_chip ? <p className="books-clip-chip">{lot.clip_chip}</p> : null}
+          {h.life === 'closed' && h.clip_note && lot?.clip_chip !== 'needs lesson' ? (
             <>
               <p className="books-note">
                 <b>{h.clip_note.kind === 'lesson' ? 'Lesson' : 'Belief'}</b> {h.clip_note.summary}
@@ -704,7 +706,7 @@ function BooksDetail({
               ) : null}
             </>
           ) : null}
-          {h.life === 'closed' && !h.clip_note && !lot?.lesson_waiting ? (
+          {h.life === 'closed' && !h.clip_note && !lot?.lesson_waiting && !lot?.clip_chip ? (
             <p className="books-note is-muted">No lesson written on close.</p>
           ) : null}
           {!thesis ? (
@@ -922,6 +924,7 @@ function ThesisBody({
                     {lotPnl(lot.holding).text}
                   </span>
                 </span>
+                {lot.clip_chip ? <span className="books-clip-chip">{lot.clip_chip}</span> : null}
               </button>
             </li>
           ))}

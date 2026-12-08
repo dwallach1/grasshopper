@@ -46,7 +46,7 @@ const ALLOWED_TABLES = new Set([
   'pm_markets', 'pm_positions', 'pm_orders', 'pm_fills', 'pm_pnl', 'pm_notes',
   'meme_tokens', 'meme_positions', 'meme_orders', 'meme_fills', 'meme_pnl', 'meme_notes',
   'desk_agents', 'desk_domains', 'desk_domain_stewards', 'desk_accounts',
-  'belief_updates', 'active_playbook_rules', 'thesis_domains',
+  'belief_updates', 'active_playbook_rules', 'thesis_domains', 'closed_clip_dispositions',
   // Outcome ledger scorecard (security_invoker views; read-only).
   'v_steward_scorecard', 'v_steward_scorecard_weekly', 'v_steward_trend', 'v_thesis_scorecard',
   'v_decision_brier_vs_market',
@@ -171,7 +171,7 @@ const REQUIRED: Array<[string, string]> = [
   ['automations', 'codex_automations?select=id,name,status,rrule,model,next_run_at,last_run_at&order=status.asc,name.asc'],
   ['catalysts', 'catalysts?select=id,thesis_id,symbol,catalyst_type,event_date,summary,source,status,created_at&order=event_date.asc,created_at.desc'],
   ['queue', 'research_queue?select=id,priority,status,topic,reason,source,created_at,updated_at&order=priority.desc,created_at.desc'],
-  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&order=created_at.desc,id.desc'],
+  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,created_at&order=created_at.desc,id.desc'],
   ['postmortems', 'postmortems?select=id,trade_proposal_id,thesis_id,created_at,outcome,lesson&order=created_at.desc,id.desc&limit=40'],
   ['cycles', 'research_cycles?select=id,external_key,thesis_id,hypothesis,preregistered_outcome,preregistered_at,stage,status,iteration,market_regime&order=updated_at.desc,id.desc'],
   ['tests', 'strategy_tests?select=id,external_key,cycle_id,variant_label,status,total_return,max_drawdown,deflated_sharpe,cost_multiplier,stress_regime,failure_reason,autopsy,tested_at,price_source,window_start,window_end,symbols,params_json&order=tested_at.desc,id.desc'],
@@ -334,8 +334,14 @@ function queryTable(query: string): string {
   return query.split('?')[0] ?? '';
 }
 
+const LESSONS_BEFORE_EPISODE_QUERY =
+  'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&order=created_at.desc,id.desc';
 const LESSONS_BEFORE_RETIREMENT_QUERY =
   'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&order=created_at.desc,id.desc';
+const EPISODE_BELIEFS_QUERY =
+  'belief_updates?select=id,thesis_id,domain_id,agent_id,prior_confidence,new_confidence,rationale,observed_at,meta&or=(meta->>lot_table.eq.position_episodes,meta->>episode_id.not.is.null,meta->>position_episode_id.not.is.null)&order=observed_at.desc,id.desc&limit=400';
+const CLIP_DISPOSITIONS_QUERY =
+  'closed_clip_dispositions?select=episode_id,reason,lesson_id&order=recorded_at.desc';
 
 /**
  * The retirement column is new. A 400 means that migration is not applied yet.
@@ -347,8 +353,15 @@ async function loadResearchLessons(query: string, failures: string[]): Promise<u
   } catch (error) {
     const message = error instanceof Error ? error.message : 'unknown';
     if (message.includes(':400')) {
-      console.error(JSON.stringify({ event: 'desk_lessons_retired_at_absent', error: message }));
-      return restGetNoted(LESSONS_BEFORE_RETIREMENT_QUERY, failures);
+      console.error(JSON.stringify({ event: 'desk_lessons_episode_id_absent', error: message }));
+      try {
+        return await restGet(LESSONS_BEFORE_EPISODE_QUERY);
+      } catch (retry) {
+        const retryMessage = retry instanceof Error ? retry.message : 'unknown';
+        if (!retryMessage.includes(':400')) throw retry;
+        console.error(JSON.stringify({ event: 'desk_lessons_retired_at_absent', error: retryMessage }));
+        return restGetNoted(LESSONS_BEFORE_RETIREMENT_QUERY, failures);
+      }
     }
     if (CORE_TABLES.has(queryTable(query))) throw error;
     failures.push(message);
@@ -429,13 +442,28 @@ function playbookViewAsBelief(row: unknown): unknown {
 }
 
 /** In-force playbook rules (the view) plus the newest other beliefs. Newest first. */
+function beliefRowId(row: unknown): string {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return '';
+  const id = (row as Record<string, unknown>).id;
+  return typeof id === 'string' ? id : '';
+}
+
 async function loadBeliefRows(otherQuery: string, failures: string[]): Promise<unknown[]> {
-  const [playbook, other] = await Promise.all([
+  const [playbook, other, linked] = await Promise.all([
     restGetNoted(ACTIVE_PLAYBOOK_RULES_QUERY, failures),
     restGetNoted(otherQuery, failures),
+    restGet(EPISODE_BELIEFS_QUERY, true),
   ]);
   const shaped = playbook.map(playbookViewAsBelief);
-  return [...shaped, ...other].sort((a, b) => {
+  const seen = new Set<string>();
+  const merged: unknown[] = [];
+  for (const row of [...linked, ...shaped, ...other]) {
+    const id = beliefRowId(row);
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    merged.push(row);
+  }
+  return merged.sort((a, b) => {
     const left = a && typeof a === 'object' && !Array.isArray(a) ? a as Record<string, unknown> : {};
     const right = b && typeof b === 'object' && !Array.isArray(b) ? b as Record<string, unknown> : {};
     const at = String(right.observed_at ?? '').localeCompare(String(left.observed_at ?? ''));
@@ -562,7 +590,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     const pnlLimit = mode === 'public' ? PUBLIC_PNL_LIMIT : PNL_TAIL_LIMIT;
     const pmPnlCols = mode === 'public' ? PM_PNL_PUBLIC_COLS : PM_PNL_COLS;
     const memePnlCols = mode === 'public' ? MEME_PNL_PUBLIC_COLS : MEME_PNL_COLS;
-    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows] = await Promise.all([
+    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
       Promise.all(tables.map(async ([key, query]) => [
         key,
         key === 'lessons'
@@ -582,6 +610,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       restGet(EARNINGS_QUERY, true),
       restGet(LESSON_WAITS_QUERY, true),
       restGet(SHADOWS_QUERY, true),
+      restGet(CLIP_DISPOSITIONS_QUERY, true),
     ]);
     refuseManySectionFailures(failures);
     const body: Record<string, unknown> = Object.fromEntries(required);
@@ -629,6 +658,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       earnings,
       lesson_waits: lessonWaits,
       shadows,
+      clipDispositions,
       pm,
       meme,
       team,

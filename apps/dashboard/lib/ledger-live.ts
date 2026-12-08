@@ -1,4 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
+import { mapClipDispositions } from './closed-clip-feedback';
 import {
   slimPublicTests,
   strategyTestCounts,
@@ -107,22 +108,42 @@ const BELIEF_UPDATES_LIMITED =
   `belief_updates?select=${BELIEF_COLUMNS}&order=observed_at.desc,id.desc&limit=80`;
 const BELIEF_UPDATES_OTHER =
   `belief_updates?select=${BELIEF_COLUMNS}&or=(meta->>kind.is.null,meta->>kind.neq.playbook_rule)&order=observed_at.desc,id.desc&limit=80`;
+const EPISODE_BELIEFS_QUERY =
+  `belief_updates?select=${BELIEF_COLUMNS}&or=(meta->>lot_table.eq.position_episodes,meta->>episode_id.not.is.null,meta->>position_episode_id.not.is.null)&order=observed_at.desc,id.desc&limit=400`;
+const CLIP_DISPOSITIONS_QUERY =
+  'closed_clip_dispositions?select=episode_id,reason,lesson_id&order=recorded_at.desc';
 
 /**
  * Every in-force playbook rule, plus the newest other beliefs for the trail.
  * If the view is not applied yet, keep the previous capped belief_updates read.
  */
+function mergeRowsById(rows: readonly JsonObjectRow[]): JsonObjectRow[] {
+  const seen = new Set<string>();
+  const out: JsonObjectRow[] = [];
+  for (const row of rows) {
+    const id = typeof row.id === 'string' ? row.id : '';
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    out.push(row);
+  }
+  return out;
+}
+
 async function loadBeliefRows(auth: DeskRestAuth): Promise<JsonObjectRow[]> {
-  const [limited, playbook, other] = await Promise.all([
+  const [limited, playbook, other, linked] = await Promise.all([
     restOptional(BELIEF_UPDATES_LIMITED, auth),
     restOptional(ACTIVE_PLAYBOOK_RULES_QUERY, auth),
     restOptional(BELIEF_UPDATES_OTHER, auth),
+    restOptional(EPISODE_BELIEFS_QUERY, auth),
   ]);
-  return playbook.length ? mergeBeliefSources(other, playbook) : limited;
+  const base = playbook.length ? mergeBeliefSources(other, playbook) : limited;
+  return mergeRowsById([...linked, ...base]);
 }
 
 const LESSONS_ORDER = 'order=created_at.desc,id.desc';
 const LESSONS_QUERY =
+  `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,created_at&${LESSONS_ORDER}`;
+const LESSONS_QUERY_BEFORE_EPISODE =
   `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&${LESSONS_ORDER}`;
 const LESSONS_QUERY_BEFORE_RETIREMENT =
   `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,created_at&${LESSONS_ORDER}`;
@@ -138,10 +159,20 @@ async function loadResearchLessons(auth: DeskRestAuth): Promise<JsonObjectRow[]>
     const message = error instanceof Error ? error.message : '';
     if (!message.includes('failed: 400')) throw error;
     console.error(JSON.stringify({
-      event: 'ledger_lessons_retired_at_absent',
+      event: 'ledger_lessons_episode_id_absent',
       error: message,
     }));
-    return restRows(LESSONS_QUERY_BEFORE_RETIREMENT, auth);
+    try {
+      return await restRows(LESSONS_QUERY_BEFORE_EPISODE, auth);
+    } catch (retry) {
+      const retryMessage = retry instanceof Error ? retry.message : '';
+      if (!retryMessage.includes('failed: 400')) throw retry;
+      console.error(JSON.stringify({
+        event: 'ledger_lessons_retired_at_absent',
+        error: retryMessage,
+      }));
+      return restRows(LESSONS_QUERY_BEFORE_RETIREMENT, auth);
+    }
   }
 }
 
@@ -229,7 +260,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restRows('ontology_management_actions?select=id,actor_id,entity_type,entity_key,action,created_at&order=created_at.desc,id.desc&limit=100', auth),
   ]);
 
-  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows] = await Promise.all([
+  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
     loadPredictionMarketsRest(auth),
     loadMemeCoinsRest(auth),
     loadTeamRest(auth),
@@ -238,6 +269,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restOptional(EARNINGS_QUERY, auth),
     restOptional(LESSON_WAITS_QUERY, auth),
     restOptional(SHADOWS_QUERY, auth),
+    restOptional(CLIP_DISPOSITIONS_QUERY, auth),
   ]);
   return assembleDeskFromRestBag({
     theses, symbols, beliefs, evidence, scores, relations, runs, cloudRuns, cloudTasks,
@@ -245,6 +277,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     scenarios, agentRuns, accountLatest, accountFirst, positions, exposures,
     intents, proposals, fills, insights, predictions, riskControls, themes,
     ontologySymbols, candidates, actions, prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows,
+    clipDispositions,
   });
 }
 
@@ -323,6 +356,7 @@ export type RestDeskBag = {
   watchdog?: LedgerWatchdog;
   earnings?: JsonObjectRow[];
   lessonWaits?: JsonObjectRow[];
+  clipDispositions?: JsonObjectRow[];
   shadows?: JsonObjectRow[];
 };
 
@@ -371,6 +405,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
   | 'earnings'
   | 'lessonWaits'
   | 'shadows'
+  | 'clipDispositions'
 >>): DeskPayload {
   const mappedArtifacts = mapBacktestArtifacts(bag.artifacts ?? []);
   const mappedCycles = mapCycles(bag.cycles ?? []);
@@ -425,6 +460,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
     },
     lesson_waits: mapLessonWaits(bag.lessonWaits ?? []),
     shadows: mapShadowCandidates(bag.shadows ?? []),
+    clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
   }, bag.prediction, bag.meme, bag.team)), bag.scorecard, bag.watchdog, bag.earnings);
 }
 
@@ -496,6 +532,7 @@ export function assembleDeskFromRestBag(bag: RestDeskBag): DeskPayload {
     },
     lesson_waits: mapLessonWaits(bag.lessonWaits ?? []),
     shadows: mapShadowCandidates(bag.shadows ?? []),
+    clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
   }, prediction, meme, team)), bag.scorecard, bag.watchdog, bag.earnings);
 }
 
