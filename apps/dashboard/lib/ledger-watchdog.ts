@@ -120,6 +120,25 @@ export type LearningGapLot = {
   lot_id: string;
 };
 
+/** One closed equity clip past a trading day with no episode-id lesson, belief, or disposition. */
+export type ClosedClipMissing = {
+  symbol: string;
+  closed_at: string;
+  thesis_id: string;
+};
+
+/**
+ * Episode-id feedback for equity clips closed in the last 14 days.
+ * `learning_gaps.quantanamo` is `missing_after_1_trading_day.length`.
+ * Does not change `ok` on /api/health.
+ */
+export type ClosedClipFeedback = {
+  closed_14d: number;
+  with_lesson: number;
+  with_belief: number;
+  missing_after_1_trading_day: ClosedClipMissing[];
+};
+
 export const EMPTY_LEARNING_GAPS: LearningGapCounts = {
   quantanamo: 0,
   oddsborne: 0,
@@ -246,7 +265,9 @@ export type RuleNotTakingStatus =
 
 /**
  * An incorporated lesson that was taught again at least twice.
- * `lesson_ids` is the chain, oldest first. `summary` is the newest lesson.
+ * `lesson_ids` is the chain, oldest first. `summary` is the newest lesson
+ * that belongs only to this chain. A later lesson shared with another chain
+ * is not the representative.
  * `came_back` is how many lessons followed the first.
  * `violations` is how many of those broke the rule. A lesson with no role is
  * `unclassified`: it is not a break, and it does not by itself mark the chain
@@ -882,7 +903,11 @@ export type LedgerWatchdog = {
   open_lots: number;
   exposure_over_budget: number;
   exposure: ExposureUsage[];
-  /** Closed lots past the grace window with no lesson or belief after the close. */
+  /**
+   * Closed lots still missing feedback. Quantanamo counts equity clips past
+   * one NYSE session with no episode-id lesson, belief, or disposition.
+   * Oddsborne and bandit stay on a later thesis row.
+   */
   learning_gaps: LearningGapCounts;
   /** Lot ids behind `learning_gaps`, capped in the view. Book rows match these. */
   learning_gap_lots: LearningGapLot[];
@@ -953,6 +978,12 @@ export type LedgerWatchdog = {
    * change `ok` on /api/health.
    */
   lesson_compounding: LessonCompounding | null;
+  /**
+   * Equity clips closed in 14 days and whether each one has an episode-id
+   * lesson, belief, or is still missing after one trading day.
+   * Null when the column is absent. Does not change `ok` on /api/health.
+   */
+  closed_clip_feedback: ClosedClipFeedback | null;
   breaches: WatchdogLot[];
   missing: WatchdogLot[];
   issues: WatchdogIssue[];
@@ -989,6 +1020,7 @@ export function emptyLedgerWatchdog(): LedgerWatchdog {
     earnings_sheet_stale: null,
     unnamed_pass_reversals: null,
     lesson_compounding: null,
+    closed_clip_feedback: null,
     breaches: [],
     missing: [],
     issues: [],
@@ -1270,6 +1302,9 @@ export function mapLedgerWatchdog(raw: unknown): LedgerWatchdog {
     lesson_compounding: summary.lesson_compounding === undefined
       ? null
       : lessonCompounding(summary.lesson_compounding),
+    closed_clip_feedback: summary.closed_clip_feedback === undefined
+      ? null
+      : closedClipFeedback(summary.closed_clip_feedback),
     breaches: breachLots,
     missing: rows(bag.missing).map(lot),
     issues: rows(bag.issues).map(issue),
@@ -1354,6 +1389,29 @@ function learningGaps(value: unknown): Pick<LedgerWatchdog, 'learning_gaps' | 'l
     learning_gap_lots.push({ steward, lot_table: lotTable, lot_id: lotId });
   }
   return { learning_gaps, learning_gap_lots };
+}
+
+function closedClipFeedback(value: unknown): ClosedClipFeedback | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const closed = optionalCount(bag.closed_14d);
+  const withLesson = optionalCount(bag.with_lesson);
+  const withBelief = optionalCount(bag.with_belief);
+  if (closed === null || withLesson === null || withBelief === null) return null;
+  const missing: ClosedClipMissing[] = [];
+  for (const row of rows(bag.missing_after_1_trading_day)) {
+    const symbol = str(row.symbol);
+    const closedAt = str(row.closed_at);
+    const thesisId = str(row.thesis_id);
+    if (!symbol || !closedAt || !thesisId) continue;
+    missing.push({ symbol, closed_at: closedAt, thesis_id: thesisId });
+  }
+  return {
+    closed_14d: closed,
+    with_lesson: withLesson,
+    with_belief: withBelief,
+    missing_after_1_trading_day: missing,
+  };
 }
 
 function staleQueuedTests(value: unknown): StaleQueuedTests | null {
@@ -1524,6 +1582,11 @@ export function watchdogHealthSummary(
    * Does not change `ok`.
    */
   lesson_compounding: LessonCompounding | null;
+  /**
+   * Equity clip feedback by episode id. Null when the column is absent.
+   * Does not change `ok`.
+   */
+  closed_clip_feedback: ClosedClipFeedback | null;
   /** Sequence versus max(id). Null when the column is absent. Does not change `ok`. */
   research_id_sequences: ResearchIdSequences | null;
   /** Plain sentence when a sequence lags. Null when both are caught up. Does not change `ok`. */
@@ -1586,6 +1649,14 @@ export function watchdogHealthSummary(
       || compoundingStalled,
     learning_loop_reason: compoundingStalled ? compounding?.reason ?? null : null,
     lesson_compounding: compounding,
+    closed_clip_feedback: w.closed_clip_feedback
+      ? {
+        closed_14d: w.closed_clip_feedback.closed_14d,
+        with_lesson: w.closed_clip_feedback.with_lesson,
+        with_belief: w.closed_clip_feedback.with_belief,
+        missing_after_1_trading_day: w.closed_clip_feedback.missing_after_1_trading_day.map((row) => ({ ...row })),
+      }
+      : null,
     research_id_sequences: w.research_id_sequences
       ? {
         research_cycles: { ...w.research_id_sequences.research_cycles },

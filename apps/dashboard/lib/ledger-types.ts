@@ -158,6 +158,8 @@ export type LessonRow = {
   incorporated: boolean;
   /** Set when the lesson was retired. Absent on a payload from before that column. */
   retired_at?: string | null;
+  /** Closed position_episodes id this lesson names. Absent until that column is selected. */
+  episode_id?: string | null;
   created_at: string;
 };
 
@@ -656,6 +658,8 @@ export type DeskPayload = {
   theses: ThesisRow[];
   /** Lean belief_updates. Public snapshot keeps this (playbook rules + trail). */
   beliefs: import('./beliefs').BeliefUpdateRow[];
+  /** Steward no-lesson marks for closed equity clips. Empty until that table is readable. */
+  clip_dispositions?: import('./closed-clip-feedback').ClosedClipDisposition[];
   evidence: ThesisEvidenceRow[];
   scores: ThesisScoreRow[];
   relations: ThesisRelationRow[];

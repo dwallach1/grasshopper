@@ -40,6 +40,10 @@ export type BeliefUpdateRow = {
   research_lesson_id: string | null;
   /** Lot this close lesson belongs to. Null on playbook rows and unmatched beliefs. */
   lot_id?: string | null;
+  /** `position_episodes` when lot_id is an equity clip. */
+  lot_table?: string | null;
+  /** Equity episode id when meta names one. Same clip as lot_id for a position episode. */
+  episode_id?: string | null;
   /** Sign of the lot's realized P/L. The amount stays off the desk. */
   pnl_sign?: -1 | 0 | 1 | null;
   /** Older playbook row ids this row replaces. Empty when the lesson is additive. */
@@ -131,6 +135,8 @@ export function mapBeliefs(rows: JsonObjectRow[]): BeliefUpdateRow[] {
       steward: textField(meta.steward),
       research_lesson_id: lessonId(meta.research_lesson_id),
       lot_id: textField(meta.lot_id),
+      lot_table: textField(meta.lot_table),
+      episode_id: textField(meta.episode_id) || textField(meta.position_episode_id),
       pnl_sign: pnlSign(meta.lot_realized_pnl),
       supersedes: supersedeIds(meta.supersedes),
       withdrawn: playbookMetaWithdrawn(meta),
@@ -439,6 +445,22 @@ export function clipNoteFor(input: {
         summary,
         belief: null,
       };
+    }
+  }
+  if (input.lotId) {
+    const linked = lessons
+      .filter((row) => row.episode_id === input.lotId && row.thesis_id === thesisId)
+      .sort((a, b) => b.id - a.id)[0];
+    if (linked) {
+      const summary = truncateRationale(linked.summary);
+      if (summary) {
+        return {
+          key: `lesson:${linked.id}`,
+          kind: 'lesson',
+          summary,
+          belief: null,
+        };
+      }
     }
   }
   const lesson = (input.lessons ?? [])
