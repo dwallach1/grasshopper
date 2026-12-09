@@ -493,11 +493,28 @@ async function loadShadows(sql: Sql): Promise<JsonObjectRow[]> {
 }
 
 async function loadLessonWaits(sql: Sql): Promise<JsonObjectRow[]> {
-  return viewRows('v_open_lesson_tests', sql`
-    select lesson_id, thesis_id, test_id, test_status, age_days
-    from public.v_open_lesson_tests
-    order by lesson_id
-  `) as Promise<JsonObjectRow[]>;
+  try {
+    return await sql`
+      select lesson_id, thesis_id, test_id, test_status, age_days,
+             failure_reason, wait_kind, days_since_resolved, seed_reason
+      from public.v_open_lesson_tests
+      order by lesson_id
+    ` as JsonObjectRow[];
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (!/42703|does not exist/i.test(message)) {
+      return viewRows('v_open_lesson_tests', Promise.reject(error)) as Promise<JsonObjectRow[]>;
+    }
+    console.error(JSON.stringify({
+      event: 'ledger_lesson_waits_kind_absent',
+      error: message,
+    }));
+    return viewRows('v_open_lesson_tests', sql`
+      select lesson_id, thesis_id, test_id, test_status, age_days
+      from public.v_open_lesson_tests
+      order by lesson_id
+    `) as Promise<JsonObjectRow[]>;
+  }
 }
 
 async function loadEarnings(sql: Sql): Promise<JsonObjectRow[]> {

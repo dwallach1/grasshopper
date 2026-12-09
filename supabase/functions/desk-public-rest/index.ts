@@ -143,8 +143,10 @@ export const CORE_LEDGER_TABLES = [
 
 const CORE_TABLES = new Set<string>(CORE_LEDGER_TABLES);
 
-/** Same columns as apps/dashboard/lib/ledger-live.ts EARNINGS_QUERY. Optional so a pre-migration 400 does not 503 the phone. */
+/** Same columns as apps/dashboard/lib/ledger-live.ts LESSON_WAITS_QUERY. A 400 falls back to the five original columns. */
 const LESSON_WAITS_QUERY =
+  'v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days,failure_reason,wait_kind,days_since_resolved,seed_reason&order=lesson_id.asc';
+const LESSON_WAITS_QUERY_LEGACY =
   'v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days&order=lesson_id.asc';
 
 const SHADOWS_QUERY =
@@ -342,6 +344,27 @@ const EPISODE_BELIEFS_QUERY =
   'belief_updates?select=id,thesis_id,domain_id,agent_id,prior_confidence,new_confidence,rationale,observed_at,meta&or=(meta->>lot_table.eq.position_episodes,meta->>episode_id.not.is.null,meta->>position_episode_id.not.is.null)&order=observed_at.desc,id.desc&limit=400';
 const CLIP_DISPOSITIONS_QUERY =
   'closed_clip_dispositions?select=episode_id,reason,lesson_id&order=recorded_at.desc';
+
+/**
+ * wait_kind lands with the resolved-test migration. A 400 keeps the five
+ * original columns so a killed test is still visible, and not called waiting.
+ */
+async function loadLessonWaits(): Promise<unknown[]> {
+  try {
+    return await restGet(LESSON_WAITS_QUERY);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'unknown';
+    if (!message.includes(':400')) {
+      console.error(JSON.stringify({
+        event: 'desk_lesson_waits_failed',
+        error: message,
+      }));
+      return [];
+    }
+    console.error(JSON.stringify({ event: 'desk_lesson_waits_kind_absent', error: message }));
+    return restGet(LESSON_WAITS_QUERY_LEGACY, true);
+  }
+}
 
 /**
  * The retirement column is new. A 400 means that migration is not applied yet.
@@ -608,7 +631,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       objectFrom(WATCHDOG),
       mode === 'public' ? restGetNoted(PUBLIC_SUMMARY_QUERY, failures) : Promise.resolve([]),
       restGet(EARNINGS_QUERY, true),
-      restGet(LESSON_WAITS_QUERY, true),
+      loadLessonWaits(),
       restGet(SHADOWS_QUERY, true),
       restGet(CLIP_DISPOSITIONS_QUERY, true),
     ]);

@@ -39,6 +39,7 @@ import {
   lessonAgeDays,
   lessonAgeLine,
   lessonWaitLine,
+  lessonWaitWithReason,
   openLessonGroup,
   OPEN_LESSON_STALE_DAYS,
   type LessonWait,
@@ -817,8 +818,10 @@ function ThesisBody({
   thesisName: (thesisId: string) => string;
   onOpenLot: (id: string) => void;
 }) {
+  const [allNeeds, setAllNeeds] = useState(false);
   const [allReady, setAllReady] = useState(false);
   const [allWaiting, setAllWaiting] = useState(false);
+  const [allKept, setAllKept] = useState(false);
   const ruleGroups = rulesInForceByDomain({ thesisId: thesis.id, beliefs, domains });
   const trail = thesis.beliefs.filter((note) => note.kind !== 'playbook_rule');
   const scoredIds = scoredCloseLessonIds(beliefs);
@@ -843,8 +846,15 @@ function ThesisBody({
   });
   const byId = new Map(scoped.map((row) => [row.id, row]));
   const waits = new Map(lessonWaits.map((row) => [row.lesson_id, row]));
+  const needsLessons = openLessons
+    .filter((row) => openLessonGroup(waits.get(row.id)) === 'needs_disposition')
+    .sort((a, b) => {
+      const days = (id: number) => waits.get(id)?.days_since_resolved ?? waits.get(id)?.age_days ?? -1;
+      return days(b.id) - days(a.id) || a.id - b.id;
+    });
   const readyLessons = openLessons.filter((row) => openLessonGroup(waits.get(row.id)) === 'ready');
   const waitingLessons = openLessons.filter((row) => openLessonGroup(waits.get(row.id)) === 'waiting');
+  const keptLessons = openLessons.filter((row) => openLessonGroup(waits.get(row.id)) === 'kept');
   return (
     <section className="books-thesis" aria-label="Thesis">
       {nested ? (
@@ -961,6 +971,19 @@ function ThesisBody({
         withSummary
       />
       <OpenLessonGroup
+        label="Needs a disposition"
+        lane="needs_disposition"
+        lessons={needsLessons}
+        expanded={allNeeds}
+        onToggle={() => setAllNeeds((value) => !value)}
+        waits={waits}
+        byId={byId}
+        cycles={cycles}
+        artifacts={artifacts}
+        now={now}
+        cameBack={cameBack}
+      />
+      <OpenLessonGroup
         label="Ready to write into the playbook"
         lane="ready"
         lessons={readyLessons}
@@ -979,6 +1002,19 @@ function ThesisBody({
         lessons={waitingLessons}
         expanded={allWaiting}
         onToggle={() => setAllWaiting((value) => !value)}
+        waits={waits}
+        byId={byId}
+        cycles={cycles}
+        artifacts={artifacts}
+        now={now}
+        cameBack={cameBack}
+      />
+      <OpenLessonGroup
+        label="Kept as a seed"
+        lane="kept"
+        lessons={keptLessons}
+        expanded={allKept}
+        onToggle={() => setAllKept((value) => !value)}
         waits={waits}
         byId={byId}
         cycles={cycles}
@@ -1066,7 +1102,7 @@ function OpenLessonGroup({
   cameBack,
 }: {
   label: string;
-  lane: 'ready' | 'waiting';
+  lane: 'ready' | 'waiting' | 'needs_disposition' | 'kept';
   lessons: LessonRow[];
   expanded: boolean;
   onToggle: () => void;
@@ -1084,11 +1120,13 @@ function OpenLessonGroup({
       <p className="books-section-label">{label} · {lessons.length}</p>
       <ul className="thesis-evidence books-lessons" data-lesson-lane={lane}>
         {shown.map((row) => {
-          const waiting = lessonWaitLine(waits.get(row.id));
+          const wait = waits.get(row.id);
+          const linkedId = wait?.test_id ?? row.test_id;
+          const linked = linkedId === null || linkedId === undefined ? undefined : byId.get(linkedId);
+          const waiting = lessonWaitLine(lessonWaitWithReason(wait, linked?.failure_reason));
           const age = lessonAgeLine(row.created_at, now);
           const ageDays = lessonAgeDays(row.created_at, now);
           const stale = ageDays !== null && ageDays >= OPEN_LESSON_STALE_DAYS;
-          const linked = row.test_id === null ? undefined : byId.get(row.test_id);
           return (
             <li
               key={row.id}

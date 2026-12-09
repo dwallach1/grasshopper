@@ -282,6 +282,7 @@ describe('public desk Worker API', () => {
         learning_loop_reason: null,
         lesson_compounding: null,
         closed_clip_feedback: null,
+        resolved_test_undisposed: null,
         research_id_sequences: null,
         research_id_sequence_line: null,
         rules_not_taking: [],

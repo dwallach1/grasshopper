@@ -139,6 +139,29 @@ export type ClosedClipFeedback = {
   missing_after_1_trading_day: ClosedClipMissing[];
 };
 
+/** One open lesson whose test has already resolved. */
+export type ResolvedTestLesson = {
+  lesson_id: number;
+  test_id: number;
+  test_status: string;
+  failure_reason: string | null;
+  /** New York calendar days since the test resolved. Null when tested_at was not stored. */
+  days_since_resolved: number | null;
+};
+
+/**
+ * Open lessons on a resolved test that are not retired, incorporated, or kept
+ * as a seed. `past_grace` is the learning gap: at least 3 days since the test
+ * resolved. Does not change `ok` on /api/health.
+ */
+export type ResolvedTestUndisposed = {
+  n: number;
+  past_grace: number;
+  grace_days: number;
+  gap: boolean;
+  lessons: ResolvedTestLesson[];
+};
+
 export const EMPTY_LEARNING_GAPS: LearningGapCounts = {
   quantanamo: 0,
   oddsborne: 0,
@@ -984,6 +1007,13 @@ export type LedgerWatchdog = {
    * Null when the column is absent. Does not change `ok` on /api/health.
    */
   closed_clip_feedback: ClosedClipFeedback | null;
+  /**
+   * Open lessons whose test resolved and that still need a disposition.
+   * Null when the column is absent. Does not change `ok` on /api/health.
+   * `learning_gaps` keeps its steward counts. The past-grace count is also
+   * `learning_gaps.resolved_test_undisposed` on the ledger row.
+   */
+  resolved_test_undisposed: ResolvedTestUndisposed | null;
   breaches: WatchdogLot[];
   missing: WatchdogLot[];
   issues: WatchdogIssue[];
@@ -1021,6 +1051,7 @@ export function emptyLedgerWatchdog(): LedgerWatchdog {
     unnamed_pass_reversals: null,
     lesson_compounding: null,
     closed_clip_feedback: null,
+    resolved_test_undisposed: null,
     breaches: [],
     missing: [],
     issues: [],
@@ -1305,6 +1336,9 @@ export function mapLedgerWatchdog(raw: unknown): LedgerWatchdog {
     closed_clip_feedback: summary.closed_clip_feedback === undefined
       ? null
       : closedClipFeedback(summary.closed_clip_feedback),
+    resolved_test_undisposed: summary.resolved_test_undisposed === undefined
+      ? null
+      : resolvedTestUndisposed(summary.resolved_test_undisposed),
     breaches: breachLots,
     missing: rows(bag.missing).map(lot),
     issues: rows(bag.issues).map(issue),
@@ -1389,6 +1423,44 @@ function learningGaps(value: unknown): Pick<LedgerWatchdog, 'learning_gaps' | 'l
     learning_gap_lots.push({ steward, lot_table: lotTable, lot_id: lotId });
   }
   return { learning_gaps, learning_gap_lots };
+}
+
+function resolvedTestUndisposed(value: unknown): ResolvedTestUndisposed | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const n = optionalCount(bag.n);
+  const past = optionalCount(bag.past_grace);
+  const grace = optionalCount(bag.grace_days);
+  if (n === null || past === null || grace === null || typeof bag.gap !== 'boolean') return null;
+  const lessons: ResolvedTestLesson[] = [];
+  for (const row of rows(bag.lessons)) {
+    const lessonId = optionalCount(row.lesson_id);
+    const testId = optionalCount(row.test_id);
+    const status = str(row.test_status);
+    if (lessonId === null || lessonId <= 0 || testId === null || testId <= 0 || !status) continue;
+    const days = row.days_since_resolved === null || row.days_since_resolved === undefined
+      ? null
+      : optionalCount(row.days_since_resolved);
+    lessons.push({
+      lesson_id: lessonId,
+      test_id: testId,
+      test_status: status,
+      failure_reason: str(row.failure_reason),
+      days_since_resolved: days,
+    });
+  }
+  return { n, past_grace: past, grace_days: grace, gap: bag.gap, lessons };
+}
+
+function copyResolvedTestUndisposed(value: ResolvedTestUndisposed | null): ResolvedTestUndisposed | null {
+  if (!value) return null;
+  return {
+    n: value.n,
+    past_grace: value.past_grace,
+    grace_days: value.grace_days,
+    gap: value.gap,
+    lessons: value.lessons.map((row) => ({ ...row })),
+  };
 }
 
 function closedClipFeedback(value: unknown): ClosedClipFeedback | null {
@@ -1587,6 +1659,11 @@ export function watchdogHealthSummary(
    * Does not change `ok`.
    */
   closed_clip_feedback: ClosedClipFeedback | null;
+  /**
+   * Lessons still open after their test resolved. Null when the column is absent.
+   * Does not change `ok`.
+   */
+  resolved_test_undisposed: ResolvedTestUndisposed | null;
   /** Sequence versus max(id). Null when the column is absent. Does not change `ok`. */
   research_id_sequences: ResearchIdSequences | null;
   /** Plain sentence when a sequence lags. Null when both are caught up. Does not change `ok`. */
@@ -1623,6 +1700,7 @@ export function watchdogHealthSummary(
   }
   const compounding = copyLessonCompounding(w.lesson_compounding);
   const compoundingStalled = compounding?.stalled === true;
+  const resolved = copyResolvedTestUndisposed(w.resolved_test_undisposed);
   return {
     watchdog_available: w.available,
     invalidation_breaches: w.invalidation_breaches,
@@ -1646,7 +1724,8 @@ export function watchdogHealthSummary(
     learning_stalls,
     learning_loop_stalled: learning_stalls.length > 0
       || ontology_freshness?.learning_loop === true
-      || compoundingStalled,
+      || compoundingStalled
+      || resolved?.gap === true,
     learning_loop_reason: compoundingStalled ? compounding?.reason ?? null : null,
     lesson_compounding: compounding,
     closed_clip_feedback: w.closed_clip_feedback
@@ -1657,6 +1736,7 @@ export function watchdogHealthSummary(
         missing_after_1_trading_day: w.closed_clip_feedback.missing_after_1_trading_day.map((row) => ({ ...row })),
       }
       : null,
+    resolved_test_undisposed: resolved,
     research_id_sequences: w.research_id_sequences
       ? {
         research_cycles: { ...w.research_id_sequences.research_cycles },

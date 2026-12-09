@@ -161,21 +161,23 @@ describe('Lessons parchment', () => {
     document.body.innerHTML = '';
   });
 
-  test('a killed test is ready to write, and a queued test stays waiting, with the line on the card', async () => {
+  test('a killed test needs a disposition, and a queued test stays waiting, with the line on the card', async () => {
     const view = await mount(false);
-    expect(view.host.querySelector('.thesis-lede')?.textContent).toContain('Lessons ready to write into the playbook come first');
+    expect(view.host.querySelector('.thesis-lede')?.textContent).toContain('needs a disposition first');
     expect(view.host.querySelector('.thesis-lede')?.textContent).toContain('Public phone is read-only.');
-    expect(view.host.textContent).toContain('Ready to write into the playbook · 2');
+    expect(view.host.textContent).toContain('Needs a disposition · 1');
+    expect(view.host.textContent).toContain('Ready to write into the playbook · 1');
     expect(view.host.textContent).toContain('Still waiting on a test · 1');
     expect(view.host.textContent).toContain('Already moved confidence · 1');
     expect(view.host.textContent).toContain('In the playbook · 2');
     const readyIds = [...view.host.querySelectorAll('ul[data-lesson-lane="ready"] [data-lesson]')]
       .map((node) => node.getAttribute('data-lesson'));
-    expect(readyIds).toEqual(['142', '203']);
-    const ready203 = view.host.querySelector('[data-lesson="203"]');
-    expect(ready203?.textContent).toContain('Open 1 day');
-    expect(ready203?.querySelector('.books-lesson-wait')?.textContent).toBe('Test finished, ready to decide');
-    expect(ready203?.textContent).toContain('Earnings gap structure');
+    expect(readyIds).toEqual(['142']);
+    const needs203 = view.host.querySelector('[data-lesson-lane="needs_disposition"] [data-lesson="203"]');
+    expect(needs203?.textContent).toContain('Open 1 day');
+    expect(needs203?.querySelector('.books-lesson-wait')?.textContent).toBe('Test 51 killed, 1 day ago');
+    expect(needs203?.textContent).not.toContain('Waiting on test');
+    expect(needs203?.textContent).toContain('Earnings gap structure');
     const ready142 = view.host.querySelector('[data-lesson="142"]');
     expect(ready142?.textContent).toContain('Open 15 days');
     expect(ready142?.getAttribute('data-stale')).toBe('1');

@@ -280,12 +280,14 @@ describe('desk IA smoke', () => {
     const beliefCopy = await readDashboard('lib/beliefs.ts');
     expect(beliefCopy).toContain("return 'in playbook'");
     expect(beliefCopy).toContain("return 'belief written'");
-    expect(lessons).toContain('Lessons ready to write into the playbook come first. Ones still waiting on a test sit next. Closes that already moved confidence sit apart. Then the playbook.');
+    expect(lessons).toContain('A lesson whose test already finished needs a disposition first. Ones ready to write into the playbook sit next. Ones still waiting on a test sit after that. Closes that already moved confidence sit apart. Then the playbook.');
+    expect(lessons).toContain('Needs a disposition');
     expect(lessons).toContain('Ready to write into the playbook');
     expect(lessons).toContain('Still waiting on a test');
     expect(lessons).toContain('openLessonGroup');
     expect(lessons).toContain('lessonWaitLine');
     expect(lessons).not.toContain('Open lessons waiting for a decision');
+    expect(world).toContain('Needs a disposition');
     expect(world).toContain('Ready to write into the playbook');
     expect(world).toContain('Still waiting on a test');
     expect(world).not.toContain('Open lessons waiting for a decision');

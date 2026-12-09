@@ -36,9 +36,9 @@ describe('public desk worker bundle', () => {
     const gzip = gzipSync(Buffer.from(js)).byteLength;
     expect(js).not.toContain(HEBREW_STRING_LABEL);
     expect(js).not.toContain('\\u05de\\u05d7\\u05e8\\u05d5\\u05d6\\u05ea');
-    // Locales put gzip near 85 KiB. Without them the script stays under 56 KiB.
-    // The sector-gap age sentence lives in this bundle, so the old 55 KiB line is tight.
-    expect(gzip).toBeLessThan(56_000);
+    // Locales put gzip near 85 KiB. Without them the script stays under 57 KiB.
+    // The sector-gap age sentence and the resolved-test disposition line live in this bundle.
+    expect(gzip).toBeLessThan(57_000);
     expect(js.length).toBeGreaterThan(20_000);
   });
 });
