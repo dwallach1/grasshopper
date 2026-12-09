@@ -465,7 +465,7 @@ as $$
 declare
   def text;
   had_base boolean;
-  wrap text;
+  cols text;
 begin
   if exists (
     select 1
@@ -487,23 +487,39 @@ begin
     def := pg_catalog.btrim(left(def, length(def) - 1));
   end if;
 
-  wrap := 'select (s.filled).*, s.payload as resolved_test_undisposed from ('
-    || 'select pg_catalog.jsonb_populate_record(null::public.v_ledger_watchdog, pg_catalog.to_jsonb(w) || pg_catalog.jsonb_build_object('
-    || '''learning_gaps'', coalesce(w.learning_gaps, ''{}''::jsonb) || pg_catalog.jsonb_build_object(''resolved_test_undisposed'', g.past_grace), '
-    || '''learning_stalls'', case when g.past_grace > 0 then coalesce(w.learning_stalls, ''[]''::jsonb) || pg_catalog.jsonb_build_array(g.line) else w.learning_stalls end'
-    || ')) as filled, g.payload from (' || def || ') w '
-    || 'cross join lateral (select doc as payload, coalesce((doc->>''past_grace'')::integer, 0) as past_grace, '
-    || 'case when coalesce((doc->>''past_grace'')::integer, 0) = 1 '
-    || 'then ''1 lesson is still open after its test resolved, past the 3 day grace'' '
-    || 'else coalesce((doc->>''past_grace'')::integer, 0)::text || '' lessons are still open after their test resolved, past the 3 day grace'' end as line '
-    || 'from (select public.resolved_test_undisposed() as doc) d) g) s';
+  -- Every existing column, in order, as a plain select expression. Only
+  -- learning_gaps and learning_stalls change. The view never refers to its own
+  -- row type. A populate-record call on that type inside the definition made
+  -- every read of the view run for minutes and /api/health return 503.
+  select pg_catalog.string_agg(
+    case c.column_name
+      when 'learning_gaps' then
+        '(coalesce(w.learning_gaps, ''{}''::jsonb) || pg_catalog.jsonb_build_object(''resolved_test_undisposed'', g.past_grace)) as learning_gaps'
+      when 'learning_stalls' then
+        'case when g.past_grace > 0 then coalesce(w.learning_stalls, ''[]''::jsonb) || pg_catalog.jsonb_build_array(g.line) else w.learning_stalls end as learning_stalls'
+      else
+        'w.' || pg_catalog.quote_ident(c.column_name) || ' as ' || pg_catalog.quote_ident(c.column_name)
+    end,
+    ', ' order by c.ordinal_position)
+    into cols
+  from information_schema.columns c
+  where c.table_schema = 'public'
+    and c.table_name = 'v_ledger_watchdog';
 
-  execute 'create or replace view public.v_ledger_watchdog with (security_invoker = true) as ' || wrap;
+  execute 'create or replace view public.v_ledger_watchdog with (security_invoker = true) as select '
+    || cols
+    || ', g.payload as resolved_test_undisposed from (' || def || ') w '
+    || 'cross join lateral (select d.doc as payload, coalesce((d.doc->>''past_grace'')::integer, 0) as past_grace, '
+    || 'case when coalesce((d.doc->>''past_grace'')::integer, 0) = 1 '
+    || 'then ''1 lesson is still open after its test resolved, past the 3 day grace'' '
+    || 'else coalesce((d.doc->>''past_grace'')::integer, 0)::text || '' lessons are still open after their test resolved, past the 3 day grace'' end as line '
+    || 'from (select public.resolved_test_undisposed() as doc offset 0) d) g';
 
   if had_base then
     execute 'create or replace view public.v_ledger_watchdog_base with (security_invoker = true) as select * from public.v_ledger_watchdog';
     execute 'comment on view public.v_ledger_watchdog_base is '
       || pg_catalog.quote_literal('Same rows as v_ledger_watchdog. resolved_test_undisposed lists open lessons whose test has resolved. Does not make /api/health not-ok.');
+    execute 'grant select on public.v_ledger_watchdog_base to authenticated, quantanamo_worker, desk_public_reader, service_role';
   end if;
 end
 $$;

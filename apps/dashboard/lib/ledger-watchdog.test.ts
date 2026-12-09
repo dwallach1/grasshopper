@@ -1526,5 +1526,19 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(sql).not.toMatch(/delete from public\.research_lessons/i);
     expect(sql).toContain('Does not make /api/health not-ok.');
     expect(sql).toContain('seed_kept_at = null');
+
+    // The view must not refer to its own row type. That made every read run for minutes.
+    expect(sql).not.toContain('jsonb_populate_record');
+    expect(sql).toContain('offset 0');
+    const fix = readFileSync(join(import.meta.dir, '../../../supabase/schemas/117_fix_watchdog_self_reference.sql'), 'utf8');
+    const fixMigration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261209203000_fix_watchdog_self_reference.sql'), 'utf8');
+    expect(fixMigration).toBe(fix);
+    expect(fix).not.toContain('jsonb_populate_record');
+    expect(fix).not.toMatch(/drop view/i);
+    expect(fix).toContain('create or replace view public.v_ledger_watchdog');
+    expect(fix).toContain('public.resolved_test_undisposed()');
+    expect(fix).toMatch(/grant select on public\.v_ledger_watchdog\s+to authenticated, quantanamo_worker, desk_public_reader, service_role/);
+    expect(fix).toMatch(/grant select on public\.v_ledger_watchdog_base\s+to authenticated, quantanamo_worker, desk_public_reader, service_role/);
+    expect(fix).not.toMatch(/oddsborne_worker|bandit_worker/);
   });
 });
