@@ -176,6 +176,31 @@ async function loadResearchLessons(auth: DeskRestAuth): Promise<JsonObjectRow[]>
   }
 }
 
+/**
+ * wait_kind lands with the resolved-test migration. A 400 means that column
+ * is not there yet. The five original columns still split killed from queued.
+ */
+async function loadLessonWaitsRest(auth: DeskRestAuth): Promise<JsonObjectRow[]> {
+  try {
+    return await restRows(LESSON_WAITS_QUERY, auth);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (!message.includes('failed: 400')) {
+      console.error(JSON.stringify({
+        event: 'ledger_rest_skipped',
+        path: LESSON_WAITS_QUERY,
+        error: message || 'unknown',
+      }));
+      return [];
+    }
+    console.error(JSON.stringify({
+      event: 'ledger_lesson_waits_kind_absent',
+      error: message,
+    }));
+    return restOptional(LESSON_WAITS_QUERY_LEGACY, auth);
+  }
+}
+
 async function restOptional(path: string, auth: DeskRestAuth): Promise<JsonObjectRow[]> {
   try {
     return await restRows(path, auth);
@@ -267,7 +292,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     loadScorecardRest(auth),
     loadWatchdogRest(auth),
     restOptional(EARNINGS_QUERY, auth),
-    restOptional(LESSON_WAITS_QUERY, auth),
+    loadLessonWaitsRest(auth),
     restOptional(SHADOWS_QUERY, auth),
     restOptional(CLIP_DISPOSITIONS_QUERY, auth),
   ]);
@@ -291,8 +316,12 @@ async function loadWatchdogRest(auth: DeskRestAuth): Promise<LedgerWatchdog> {
   return mapLedgerWatchdog({ summary, breaches, missing, issues });
 }
 
-/** Open lessons and the test each waits on. Optional until migration 20261020180000. */
+/** Open lessons and the test each is linked to. The extra columns land in 20261209193000. */
 export const LESSON_WAITS_QUERY =
+  'v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days,failure_reason,wait_kind,days_since_resolved,seed_reason&order=lesson_id.asc';
+
+/** Before that migration the view has the five original columns. A 400 falls back here. */
+export const LESSON_WAITS_QUERY_LEGACY =
   'v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days&order=lesson_id.asc';
 
 /** Shadow candidates. Optional until migration 20261023180000: a missing view leaves the Book line off. */

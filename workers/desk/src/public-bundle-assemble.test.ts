@@ -258,9 +258,11 @@ describe('public bundle assemble', () => {
     expect(fn).toContain('restGet(EARNINGS_QUERY, true)');
     expect(fn).toContain('realized_close_to_close');
     expect(fn).toContain("'v_open_lesson_tests'");
-    expect(fn).toContain('restGet(LESSON_WAITS_QUERY, true)');
+    expect(fn).toContain('loadLessonWaits()');
     expect(fn).toContain('lesson_waits: lessonWaits');
-    expect(fn).toContain('v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days');
+    expect(fn).toContain('v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days,failure_reason,wait_kind,days_since_resolved,seed_reason');
+    expect(fn).toContain('v_open_lesson_tests?select=lesson_id,thesis_id,test_id,test_status,age_days&order=lesson_id.asc');
+    expect(fn).toContain('desk_lesson_waits_kind_absent');
     expect(fn).toContain("'v_shadow_candidates'");
     expect(fn).toContain('restGet(SHADOWS_QUERY, true)');
     expect(fn).toContain('shadows,');

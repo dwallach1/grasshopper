@@ -20,6 +20,7 @@ import {
   lessonAgeDays,
   lessonAgeLine,
   lessonWaitLine,
+  lessonWaitWithReason,
   openLessonGroup,
   OPEN_LESSON_STALE_DAYS,
   type LessonWait,
@@ -49,8 +50,10 @@ export function LessonQueue({
     const oldest = (a: LessonRow, b: LessonRow) => a.created_at.localeCompare(b.created_at) || a.id - b.id;
     const open = all.filter((row) => lessonNeedsDecision(row, scored, earningsBound)).sort(oldest);
     return {
+      needs: open.filter((row) => openLessonGroup(waits.get(row.id)) === 'needs_disposition'),
       ready: open.filter((row) => openLessonGroup(waits.get(row.id)) === 'ready'),
       waiting: open.filter((row) => openLessonGroup(waits.get(row.id)) === 'waiting'),
+      kept: open.filter((row) => openLessonGroup(waits.get(row.id)) === 'kept'),
       scored: all.filter((row) => scored.has(String(row.id))).sort(newest),
       playbook: rankLessonsForDesk(all.filter((row) => lessonWithBelief(row, scored, earningsBound))),
       earningsBound,
@@ -72,14 +75,25 @@ export function LessonQueue({
       <header className="review-mast">
         <p className="paper-title">Lessons</p>
         <p className="thesis-lede">
-          {grouped.ready.length || grouped.waiting.length || grouped.scored.length || grouped.playbook.length
-            ? 'Lessons ready to write into the playbook come first. Ones still waiting on a test sit next. Closes that already moved confidence sit apart. Then the playbook.'
+          {grouped.needs.length || grouped.ready.length || grouped.waiting.length || grouped.kept.length || grouped.scored.length || grouped.playbook.length
+            ? 'A lesson whose test already finished needs a disposition first. Ones ready to write into the playbook sit next. Ones still waiting on a test sit after that. Closes that already moved confidence sit apart. Then the playbook.'
             : 'No research lessons on this desk.'}
           {canIncorporate
             ? ' Incorporate writes a playbook rule.'
             : ' Public phone is read-only.'}
         </p>
       </header>
+      <LessonLane
+        lane="needs_disposition"
+        label="Needs a disposition"
+        rows={grouped.needs}
+        desk={desk}
+        waits={waits}
+        now={now}
+        cameBack={cameBack}
+        canIncorporate={canIncorporate}
+        onIncorporated={onIncorporated}
+      />
       <LessonLane
         lane="ready"
         label="Ready to write into the playbook"
@@ -95,6 +109,17 @@ export function LessonQueue({
         lane="waiting"
         label="Still waiting on a test"
         rows={grouped.waiting}
+        desk={desk}
+        waits={waits}
+        now={now}
+        cameBack={cameBack}
+        canIncorporate={canIncorporate}
+        onIncorporated={onIncorporated}
+      />
+      <LessonLane
+        lane="kept"
+        label="Kept as a seed"
+        rows={grouped.kept}
         desk={desk}
         waits={waits}
         now={now}
@@ -154,7 +179,7 @@ function LessonLane({
   canIncorporate,
   onIncorporated,
 }: {
-  lane: 'ready' | 'waiting';
+  lane: 'ready' | 'waiting' | 'needs_disposition' | 'kept';
   label: string;
   rows: LessonRow[];
   desk: DeskPayload;
@@ -178,7 +203,10 @@ function LessonLane({
             canIncorporate={canIncorporate}
             onIncorporated={onIncorporated}
             age={lessonAgeLine(row.created_at, now)}
-            wait={lessonWaitLine(waits.get(row.id))}
+            wait={lessonWaitLine(lessonWaitWithReason(
+              waits.get(row.id),
+              (desk.tests ?? []).find((test) => test.id === row.test_id)?.failure_reason,
+            ))}
             stale={(lessonAgeDays(row.created_at, now) ?? 0) >= OPEN_LESSON_STALE_DAYS}
             cameBack={cameBackLine(cameBack.get(row.id))}
           />
@@ -203,7 +231,7 @@ function LessonCard({
   cameBack = null,
 }: {
   row: LessonRow;
-  lane?: 'ready' | 'waiting';
+  lane?: 'ready' | 'waiting' | 'needs_disposition' | 'kept';
   thesisName: string;
   canIncorporate?: boolean;
   onIncorporated?: () => void;

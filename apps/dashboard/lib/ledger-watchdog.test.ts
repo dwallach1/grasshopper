@@ -1468,4 +1468,63 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(watchdogHealthSummary(mapped).closed_clip_feedback).not.toBe(mapped.closed_clip_feedback);
     expect(mapLedgerWatchdog({ summary: [{ closed_clip_feedback: { closed_14d: 1 } }] }).closed_clip_feedback).toBeNull();
   });
+
+  test('a resolved test with an open lesson is a learning gap after the grace, and absent until the column is there', () => {
+    expect(emptyLedgerWatchdog().resolved_test_undisposed).toBeNull();
+    expect(mapLedgerWatchdog({ summary: [{ open_lots: 1 }] }).resolved_test_undisposed).toBeNull();
+    expect(watchdogHealthSummary(mapLedgerWatchdog({ summary: [{ open_lots: 1 }] })).resolved_test_undisposed).toBeNull();
+    const row = {
+      n: 12,
+      past_grace: 11,
+      grace_days: 3,
+      gap: true,
+      lessons: [{
+        lesson_id: 269,
+        test_id: 61,
+        test_status: 'killed',
+        failure_reason: 'sample_too_small: n=1',
+        days_since_resolved: 21,
+      }, {
+        lesson_id: 321,
+        test_id: 76,
+        test_status: 'killed',
+        failure_reason: 'edge_failed',
+        days_since_resolved: 2,
+      }],
+    };
+    const mapped = mapLedgerWatchdog({ summary: [{ open_lots: 1, resolved_test_undisposed: row }] });
+    expect(mapped.resolved_test_undisposed).toEqual(row);
+    expect(mapped.learning_gaps).toEqual({ quantanamo: 0, oddsborne: 0, bandit: 0 });
+    const health = watchdogHealthSummary(mapped);
+    expect(health.resolved_test_undisposed).toEqual(row);
+    expect(health.resolved_test_undisposed).not.toBe(mapped.resolved_test_undisposed);
+    expect(health.learning_loop_stalled).toBe(true);
+    expect(mapLedgerWatchdog({ summary: [{ resolved_test_undisposed: { n: 1 } }] }).resolved_test_undisposed).toBeNull();
+
+    const sql = readFileSync(join(import.meta.dir, '../../../supabase/schemas/116_resolved_test_undisposed.sql'), 'utf8');
+    const migration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261209193000_resolved_test_undisposed.sql'), 'utf8');
+    expect(migration).toBe(sql);
+    expect(sql).toContain('wait_kind');
+    expect(sql).toContain("'resolved_undisposed'");
+    expect(sql).toContain("'kept_seed'");
+    expect(sql).toContain('lesson_named_test_id');
+    expect(sql).toContain('days_since_resolved >= 3');
+    expect(sql).toContain("'killed', 'survived', 'passed', 'retired', 'lookahead_invalid'");
+    expect(sql).toContain('private.keep_lesson_as_seed');
+    expect(sql).toContain('public.keep_lesson_as_seed');
+    expect(sql).toContain('public.resolved_test_undisposed');
+    expect(sql).toContain("jsonb_build_object(''resolved_test_undisposed'', g.past_grace)");
+    expect(sql).toContain('past the 3 day grace');
+    expect(sql).toContain('grant execute on function public.keep_lesson_as_seed(bigint, text, bigint)');
+    expect(sql).toContain('to quantanamo_worker, service_role');
+    expect(sql).toContain('grant execute on function public.resolved_test_undisposed()');
+    expect(sql).toContain('to authenticated, quantanamo_worker, desk_public_reader, service_role');
+    expect(sql).toContain('security definer');
+    expect(sql).toContain('security invoker');
+    expect(sql).toContain("set search_path = ''");
+    expect(sql).not.toMatch(/^update public\.research_lessons/im);
+    expect(sql).not.toMatch(/delete from public\.research_lessons/i);
+    expect(sql).toContain('Does not make /api/health not-ok.');
+    expect(sql).toContain('seed_kept_at = null');
+  });
 });

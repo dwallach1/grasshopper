@@ -705,10 +705,14 @@ describe('Books page: one section per steward', () => {
     const ready = view.host.querySelector('ul[data-lesson-lane="ready"]');
     const waiting = view.host.querySelector('ul[data-lesson-lane="waiting"]');
     if (!(ready instanceof HTMLElement) || !(waiting instanceof HTMLElement)) throw new Error('missing lesson groups');
-    expect(view.host.querySelector('.books-detail')?.textContent).toContain('Ready to write into the playbook · 2');
+    expect(view.host.querySelector('.books-detail')?.textContent).toContain('Needs a disposition · 1');
+    expect(view.host.querySelector('.books-detail')?.textContent).toContain('Ready to write into the playbook · 1');
     expect(view.host.querySelector('.books-detail')?.textContent).toContain('Still waiting on a test · 1');
-    expect([...ready.querySelectorAll('[data-lesson]')].map((node) => node.getAttribute('data-lesson'))).toEqual(['142', '203']);
-    expect(ready?.querySelector('[data-lesson="203"] .books-lesson-wait')?.textContent).toBe('Test finished, ready to decide');
+    expect([...ready.querySelectorAll('[data-lesson]')].map((node) => node.getAttribute('data-lesson'))).toEqual(['142']);
+    const needs = view.host.querySelector('ul[data-lesson-lane="needs_disposition"]');
+    expect([...needs!.querySelectorAll('[data-lesson]')].map((node) => node.getAttribute('data-lesson'))).toEqual(['203']);
+    expect(needs?.querySelector('[data-lesson="203"] .books-lesson-wait')?.textContent).toBe('Test 51 killed, 1 day ago');
+    expect(needs?.textContent).not.toContain('Waiting on test');
     expect(ready?.querySelector('[data-lesson="142"] .books-lesson-age')?.textContent).toBe('Open 15 days');
     expect(ready?.textContent).not.toContain('The follow-through is preregistered');
     expect([...waiting.querySelectorAll('[data-lesson]')].map((node) => node.getAttribute('data-lesson'))).toEqual(['134']);
@@ -765,14 +769,16 @@ describe('Books page: one section per steward', () => {
     expect(detail?.textContent).toContain('RMBS: the line was paid in full.');
     expect(detail?.querySelector('.books-close-move')?.textContent).toBe('confidence 32 → 30 · loss');
     expect(detail?.querySelector('.books-close-move')?.textContent).not.toMatch(/\$|18/);
-    expect(detail?.textContent).toContain('Ready to write into the playbook · 2');
+    expect(detail?.textContent).toContain('Needs a disposition · 1');
+    expect(detail?.textContent).toContain('Ready to write into the playbook · 1');
     expect(detail?.textContent).toContain('Already moved confidence · 1');
     expect(detail?.textContent).not.toContain('Ready to write into the playbook · 3');
     expect(detail?.querySelector('[data-lesson-lane="waiting"]')).toBeNull();
     expect(detail?.querySelector('[data-lesson="142"] .books-lesson-age')?.textContent).toBe('Open 15 days');
     expect(detail?.querySelector('[data-lesson="142"]')?.getAttribute('data-stale')).toBe('1');
     expect(detail?.querySelector('[data-lesson="203"] .books-lesson-wait')?.textContent)
-      .toBe('Test finished, ready to decide');
+      .toBe('Test 51 killed, 1 day ago');
+    expect(detail?.querySelector('[data-lesson="203"] .books-lesson-wait')?.textContent).not.toContain('Waiting on test');
     expect(detail?.querySelector('[data-lesson="212"]')?.getAttribute('data-scored')).toBe('1');
     view.unmount();
   });
