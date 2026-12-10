@@ -11,6 +11,9 @@ copies this file to /workspace/quantanamo/earnings_implied.py.
 plan prints the open lots that lack a current implied-move row (no row, or a report
 still ahead with no straddle and no implied_move_missing flag), the Robinhood
 calls, and any lot whose report has passed but whose realized move is not stored.
+sweep also returns owed_feedback from steward_open_equity_lots. That list does
+not drop an open lot. A closed clip on it still needs steward_close_lesson
+(position_id) or steward_dispose_closed_clip before the evening pass ends.
 write reads the saved MCP responses and emits
 select public.steward_record_equity_implied_move(...). --execute runs that call
 and then scores passed prints. --dry-run prints the SQL only. A missing quote is
@@ -471,11 +474,30 @@ def record_args(lot_id: str, symbol: str, observation: dict, now: datetime) -> d
     return args
 
 
+def read_open_equity_lots(raw) -> tuple[list, list]:
+    """Lot rows plus owed_feedback. An older array response is still the lot list.
+
+    An owed closed clip does not remove an open lot.
+    """
+    if isinstance(raw, dict):
+        lots = raw.get("lots")
+        owed = raw.get("owed_feedback")
+        return (
+            lots if isinstance(lots, list) else [],
+            owed if isinstance(owed, list) else [],
+        )
+    if isinstance(raw, list):
+        return raw, []
+    return [], []
+
+
 def sweep(fetch, dry_run: bool = False, now: datetime | None = None) -> dict:
     """fetch(symbol) -> payloads, or raises SourceError. One bad symbol does not stop the rest."""
     from steward_rpc import call
-    lots = call(STEWARD, "steward_open_equity_lots", {"steward": STEWARD}, idempotent=True) or []
-    out = {"lots": len(lots), "results": []}
+    lots, owed = read_open_equity_lots(
+        call(STEWARD, "steward_open_equity_lots", {"steward": STEWARD}, idempotent=True)
+    )
+    out = {"lots": len(lots), "results": [], "owed_feedback": owed}
     for lot in lots:
         symbol = str(lot.get("symbol") or "").upper()
         row = {"lot_id": str(lot.get("lot_id")), "symbol": symbol}

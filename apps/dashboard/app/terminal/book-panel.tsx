@@ -14,6 +14,7 @@ import {
   type RulesInForceGroup,
 } from '../../lib/beliefs';
 import { holdingTicket } from '../../lib/book-holdings';
+import { clipNoteFollowsChip } from '../../lib/closed-clip-feedback';
 import { assembleBookOpen, type BookOpenTicket } from '../../lib/book-open-strip';
 import { blurFocusWithin } from '../../lib/desk-focus';
 import { isMarkStale } from '../../lib/desk-freshness';
@@ -551,6 +552,17 @@ function Fold({
   );
 }
 
+function clipKind(label: string): string {
+  if (label === 'lesson owed') return 'owed';
+  if (label.startsWith('covered by #')) return 'covered';
+  if (label.startsWith('lesson #')) return 'lesson';
+  return 'belief';
+}
+
+function ClipChip({ label }: { label: string }) {
+  return <span className="books-clip-chip" data-chip={clipKind(label)}>{label}</span>;
+}
+
 function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }) {
   const h = lot.holding;
   const amount = lotAmount(h);
@@ -569,7 +581,7 @@ function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }
         <span className={`books-lot-pnl ${pnlClass(pnl.sign)}`}>{pnl.text}</span>
       </span>
       <span className="books-lot-why">{lotLine(lot)}</span>
-      {lot.clip_chip ? <span className="books-clip-chip">{lot.clip_chip}</span> : null}
+      {lot.clip_chip ? <ClipChip label={lot.clip_chip} /> : null}
     </button>
   );
 }
@@ -693,8 +705,8 @@ function BooksDetail({
           {h.life === 'closed' && lot?.lesson_waiting && !lot.clip_chip ? (
             <p className="books-note is-muted">No lesson written yet.</p>
           ) : null}
-          {lot?.clip_chip ? <p className="books-clip-chip">{lot.clip_chip}</p> : null}
-          {h.life === 'closed' && h.clip_note && lot?.clip_chip !== 'needs lesson' ? (
+          {lot?.clip_chip ? <p className="books-clip-chip" data-chip={clipKind(lot.clip_chip)}>{lot.clip_chip}</p> : null}
+          {h.life === 'closed' && h.clip_note && clipNoteFollowsChip(lot?.clip_chip) ? (
             <>
               <p className="books-note">
                 <b>{h.clip_note.kind === 'lesson' ? 'Lesson' : 'Belief'}</b> {h.clip_note.summary}
@@ -934,7 +946,7 @@ function ThesisBody({
                     {lotPnl(lot.holding).text}
                   </span>
                 </span>
-                {lot.clip_chip ? <span className="books-clip-chip">{lot.clip_chip}</span> : null}
+                {lot.clip_chip ? <ClipChip label={lot.clip_chip} /> : null}
               </button>
             </li>
           ))}

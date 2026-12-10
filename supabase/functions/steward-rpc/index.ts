@@ -26,6 +26,8 @@ import postgres from 'npm:postgres@3.4.5';
 const ALLOWED: Record<string, ReadonlySet<string>> = {
   quantanamo_worker: new Set([
     'steward_log_decision',
+    // sizing wrapper; owed_feedback is on the response and does not change the gate
+    'steward_entry_guidance',
     // name the fact when a buy reverses a recent pass (supabase/schemas/110_unnamed_pass_reversal.sql)
     'steward_name_pass_reversal',
     // horizon marks for logged equity passes (supabase/schemas/58_decision_marks.sql; quantanamo/pass_marks.py)
@@ -50,6 +52,8 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
     // close lessons on equity lots (position_episodes), ledger delta + loss clamp
     // (supabase/schemas/65_quantanamo_close_lesson.sql)
     'steward_close_lesson',
+    // one disposition when a closed clip has no new lesson (118_steward_dispose_closed_clip.sql)
+    'steward_dispose_closed_clip',
     // shadow lesson loop (supabase/schemas/87_shadow_lesson_loop.sql). Measurement and a sheet label. Not a gate.
     'quantanamo_score_ah_open_shadow',
     'quantanamo_record_cohort_flag',

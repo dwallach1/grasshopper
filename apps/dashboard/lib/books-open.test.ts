@@ -939,14 +939,16 @@ describe('Books page: one section per steward', () => {
     view.unmount();
   });
 
-  test('a closed equity clip shows lesson, belief, or needs lesson', async () => {
+  test('a closed equity clip shows lesson owed, the lesson, a covering lesson, or a belief', async () => {
     const burl = 'f7715396-6077-4cac-a33d-37030c0863a2';
     const olli = '7afdd154-0d40-48b9-a36c-49c311bc12f9';
     const urbn = '74b1eafc-05d2-4f30-8a89-87bd8ba49ab4';
+    const mrvl = '1bedb1b3-96ef-482b-a51c-95c95c43943f';
     const payload = desk([], [
       { ...position(burl, 'BURL', EARNINGS), status: 'closed', closed_at: '2026-12-03T14:36:24.943Z', quantity: 0 },
       { ...position(olli, 'OLLI', EARNINGS), status: 'closed', closed_at: '2026-12-08T14:40:02.075Z', quantity: 0 },
       { ...position(urbn, 'URBN', EARNINGS), status: 'closed', closed_at: '2026-11-25T14:52:12.585Z', quantity: 0 },
+      { ...position(mrvl, 'MRVL', EARNINGS), status: 'closed', closed_at: '2026-12-04T16:02:59.516Z', quantity: 0 },
     ], [{
       id: 42,
       cycle_id: 1,
@@ -969,6 +971,7 @@ describe('Books page: one section per steward', () => {
       lot_id: urbn,
       lot_table: 'position_episodes',
     }];
+    payload.clip_dispositions = [{ episode_id: mrvl, reason: 'already_covered', lesson_id: 17 }];
     const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
     const toggle = [...view.host.querySelectorAll('[data-steward="quantanamo"] .books-fold-toggle')]
       .find((node) => node.textContent?.includes('Closed'));
@@ -977,15 +980,16 @@ describe('Books page: one section per steward', () => {
       toggle.click();
     });
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${burl}"]`).textContent).toContain('lesson #42');
-    expect(button(view.host, `button.books-lot[data-lot="eq-closed:${olli}"]`).textContent).toContain('needs lesson');
+    expect(button(view.host, `button.books-lot[data-lot="eq-closed:${olli}"]`).textContent).toContain('lesson owed');
+    expect(button(view.host, `button.books-lot[data-lot="eq-closed:${mrvl}"]`).textContent).toContain('covered by #17');
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${urbn}"]`).textContent).toContain('belief');
-    expect(button(view.host, 'button.books-lot[data-lot="eq:CODA"]').textContent).not.toContain('needs lesson');
+    expect(button(view.host, 'button.books-lot[data-lot="eq:CODA"]').textContent).not.toContain('lesson owed');
     await act(async () => {
       button(view.host, `button.books-lot[data-lot="eq-closed:${burl}"]`).click();
     });
     const detail = view.host.querySelector('.thesis-page');
     expect(detail?.textContent).toContain('lesson #42');
-    expect(detail?.querySelector(`button.books-lot[data-lot="eq-closed:${olli}"]`)?.textContent).toContain('needs lesson');
+    expect(detail?.querySelector(`button.books-lot[data-lot="eq-closed:${olli}"]`)?.textContent).toContain('lesson owed');
     view.unmount();
   });
 

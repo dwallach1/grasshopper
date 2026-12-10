@@ -365,7 +365,17 @@ class EarningsSheet(unittest.TestCase):
             if fn == "steward_symbols_present":
                 return {"present": ["ENS"]}
             if fn == "steward_write_earnings_sheet":
-                return {"id": 9, "inserted_symbols": ["AAON", "GIB"], "outside_symbols": 2, "priority": 1}
+                return {
+                    "id": 9,
+                    "inserted_symbols": ["AAON", "GIB"],
+                    "outside_symbols": 2,
+                    "priority": 1,
+                    "owed_feedback": [{
+                        "episode_id": "7afdd154-0d40-48b9-a36c-49c311bc12f9",
+                        "symbol": "OLLI",
+                        "overdue": True,
+                    }],
+                }
             raise AssertionError(fn)
 
         doc = _aaon_doc(in_symbols=("AAON", "ENS", "GIB"))
@@ -381,6 +391,7 @@ class EarningsSheet(unittest.TestCase):
         self.assertEqual(out["counts"]["outside_symbols"], 2)
         self.assertIn("steward_write_earnings_sheet", out["sql"])
         self.assertEqual(out["wrote"]["priority"], 1)
+        self.assertEqual(out["owed_feedback"][0]["symbol"], "OLLI")
 
         def refuse(fn, args, idempotent=False):
             raise AssertionError("rank without --execute must not call the ledger")

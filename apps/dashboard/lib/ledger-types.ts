@@ -660,6 +660,8 @@ export type DeskPayload = {
   beliefs: import('./beliefs').BeliefUpdateRow[];
   /** Steward no-lesson marks for closed equity clips. Empty until that table is readable. */
   clip_dispositions?: import('./closed-clip-feedback').ClosedClipDisposition[];
+  /** Chip per closed equity clip already on this bundle. `lesson owed`, `lesson #N`, or `covered by #N`. */
+  closed_clip_feedback?: import('./closed-clip-feedback').ClosedClipFeedbackRow[];
   evidence: ThesisEvidenceRow[];
   scores: ThesisScoreRow[];
   relations: ThesisRelationRow[];

@@ -1,5 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
-import { mapClipDispositions } from './closed-clip-feedback';
+import { listClosedClipFeedback, mapClipDispositions } from './closed-clip-feedback';
 import {
   slimPublicTests,
   strategyTestCounts,
@@ -674,6 +674,7 @@ export function assembleDesk(
 ): DeskPayload {
   return {
     ...body,
+    closed_clip_feedback: listClosedClipFeedback(body),
     generated_at: new Date().toISOString(),
     source,
     routines: assembleRoutines({

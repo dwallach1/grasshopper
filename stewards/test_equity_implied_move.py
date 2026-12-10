@@ -491,6 +491,10 @@ class EquityImpliedMove(unittest.TestCase):
         gaps = m.gap_lots(lots, observations, BEFORE)
         self.assertEqual(len(gaps), 2)
         self.assertEqual([row["lot_id"] for row in gaps], ["lot-0", "lot-5"])
+        owed = [{"episode_id": "lot-olli", "symbol": "OLLI", "overdue": True}]
+        self.assertEqual(m.read_open_equity_lots({"lots": lots, "owed_feedback": owed}), (lots, owed))
+        self.assertEqual(m.read_open_equity_lots(lots), (lots, []))
+        self.assertEqual(m.read_open_equity_lots(None), ([], []))
         sql = (ROOT / "supabase" / "schemas" / "81_equity_implied_move_gaps.sql").read_text()
         mig = ROOT / "supabase" / "migrations" / "20261019193000_equity_implied_move_gaps.sql"
         self.assertEqual(mig.read_text(), sql)
