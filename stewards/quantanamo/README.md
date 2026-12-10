@@ -103,6 +103,41 @@ A beat is a reported EPS greater than that quarter's estimate. `beat_history_6of
 
 `select * from public.v_earnings_sheet_coverage` is that latest row's counts. `outside_symbols` is null when the coverage line has no number. The view is empty when this script has not written a sheet. It does not change `/api/health`.
 
+## Evening autopsy: owed clip feedback
+
+The same evening pass that writes the sheet also owes a lesson or a disposition for each closed equity clip. `steward_write_earnings_sheet`, `steward_open_equity_lots`, and `steward_entry_guidance` each return `owed_feedback`: `episode_id`, `symbol`, `closed_at`, `due_at`, and `overdue`. The list is the clips in `v_closed_equity_clips` with no `research_lessons.episode_id`, no non-rescore `belief_updates.episode_id`, and no `closed_clip_dispositions` row. An owed clip does not block the sheet, a lot write, or an entry.
+
+`rank --execute` copies that list onto the printed result. Read it before the pass ends. For each row, do one of these. Do not invent a lesson for a name that is only overdue.
+
+1. Write the close lesson. `steward_close_lesson` takes `position_id` (the episode id). It does not set `episode_id` on the insert. The belief it writes carries `lot_table` `position_episodes` and `lot_id`, and `research_lesson_id` when this call writes or names a lesson. The stamp trigger copies that onto `belief_updates.episode_id` and, when the lesson's `episode_id` is still null, onto `research_lessons.episode_id`. Pass `lesson_summary` (and `lesson_type`, `cycle_id`, and `lineage_role` when the summary cites an older lesson) so the lesson is the one that binds. `steward_record_earnings_lesson` binds the same way from `lot_id` when the print was an outlier. `dry_run: true` writes nothing.
+
+```sql
+select public.steward_close_lesson(jsonb_build_object(
+  'steward', 'quantanamo',
+  'position_id', '<owed_feedback.episode_id>',
+  'confidence_delta', -3,
+  'rationale', '<what this close taught, >= 20 chars>',
+  'lesson_summary', '<what the close taught, >= 20 chars>',
+  'lesson_type', 'exit',
+  'cycle_id', 1
+));
+```
+
+Over HTTPS: `{"fn": "steward_close_lesson", "args": {...}}`.
+
+2. Or record that there is no new lesson. `steward_dispose_closed_clip` is idempotent per episode for the same reason, lesson, and note. `reason` is one of `already_covered` (requires `lesson_id` of a lesson that exists, on this lot's thesis; it does not copy that lesson's `episode_id`), `no_new_information` (requires `note`, 8 to 200 characters), or `scratch`. `dry_run: true` writes nothing. A second, different disposition for that episode is refused.
+
+```sql
+select public.steward_dispose_closed_clip(jsonb_build_object(
+  'steward', 'quantanamo',
+  'episode_id', '<owed_feedback.episode_id>',
+  'reason', 'no_new_information',
+  'note', '<why this close taught nothing new>'
+));
+```
+
+Over HTTPS: `{"fn": "steward_dispose_closed_clip", "args": {...}}` as `quantanamo_worker`. `desk_public_reader` cannot call it. Apply migration `20261210183000_steward_dispose_closed_clip.sql` before the first call. CI does not apply it.
+
 ## Sector rows for the ontology proposer
 
 `symbol_sectors.py` writes `public.symbol_sectors` from Financial Datasets `GET /company/facts` (header `X-API-KEY`, key `FINANCIAL_DATASETS_API_KEY`). Apply migration `20261123190000_ontology_sector_membership.sql` first, then `20261124190000_symbol_sector_robinhood_fundamentals.sql`, then `20261203190000_symbol_sector_fill.sql`. A company.facts row already in `financial_records` is upserted before another request is bought. A 200 with no sector, or a 404, stores `skip_reason = no_sector`. A missing key or HTTP 401/429/5xx stores nothing for that ticker. HTTP 402 or a credit/balance exhaustion response logs `financialdatasets_credit_exhausted` and exits 0. The operator fallback is `upsert_symbol_sector` with source `robinhood_fundamentals`. A symbol that already has a non-null sector keeps that source.

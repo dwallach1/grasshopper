@@ -6559,10 +6559,22 @@ html.is-public-desk body {
 }
 
 .books-clip-chip {
-  color: var(--ink-3, var(--text-3));
+  display: inline-flex;
+  align-self: flex-start;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 1px 8px 2px;
+  border: 1px solid var(--card-line, var(--line));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2, var(--text-2));
   font-size: 12px;
   letter-spacing: 0.01em;
-  line-height: 1.3;
+  line-height: 1.35;
+}
+
+.books-clip-chip[data-chip='owed'] {
+  color: var(--ink, var(--text));
 }
 
 .books-question {

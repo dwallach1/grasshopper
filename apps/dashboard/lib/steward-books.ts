@@ -53,7 +53,7 @@ export type BooksLot = {
   earnings: string | null;
   /** Closed lot past the learning-loop grace with no lesson or belief after the close. */
   lesson_waiting: boolean;
-  /** Equity close: `lesson #N`, `belief`, or `needs lesson`. Null when disposed or not an equity clip. */
+  /** Equity close: `lesson #N`, `covered by #N`, `belief`, or `lesson owed`. Null when disposed without a covering lesson, or not an equity clip. */
   clip_chip: string | null;
   track: BooksTrack;
 };
@@ -637,17 +637,23 @@ export function assembleStewardBooks(desk: DeskPayload, nowMs: number): StewardB
     const episodeId = holding.life === 'closed' && holding.venue === 'equity' && holding.id.startsWith('eq-closed:')
       ? holding.id.slice('eq-closed:'.length)
       : '';
-    const disposed = episodeId
-      ? (desk.clip_dispositions ?? []).some((row) => row.episode_id === episodeId)
-      : false;
-    const clipChip = episodeId
-      ? closedClipChipLabel({
-        episodeId,
-        lessons: desk.lessons ?? [],
-        beliefs: desk.beliefs ?? [],
-        disposed,
-      })
+    const disposition = episodeId
+      ? (desk.clip_dispositions ?? []).find((row) => row.episode_id === episodeId) ?? null
       : null;
+    const published = episodeId
+      ? (desk.closed_clip_feedback ?? []).find((row) => row.episode_id === episodeId)
+      : undefined;
+    const clipChip = published
+      ? published.chip
+      : episodeId
+        ? closedClipChipLabel({
+          episodeId,
+          lessons: desk.lessons ?? [],
+          beliefs: desk.beliefs ?? [],
+          disposed: Boolean(disposition),
+          disposition,
+        })
+        : null;
     return {
       holding,
       name: copy?.name || holding.name,

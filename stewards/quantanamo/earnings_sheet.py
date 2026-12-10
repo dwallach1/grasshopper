@@ -923,6 +923,8 @@ def rank_payload(doc: dict, *, execute: bool = False, beats_n: int = BEATS_N, ca
             else _write_sheet(ranked["args"])
         )
         out["wrote"] = wrote
+        if isinstance(wrote, dict) and isinstance(wrote.get("owed_feedback"), list):
+            out["owed_feedback"] = wrote["owed_feedback"]
     return out
 
 

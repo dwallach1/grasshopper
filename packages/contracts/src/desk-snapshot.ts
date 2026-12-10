@@ -453,6 +453,7 @@ export const DESK_ARRAY_KEYS = [
   'ontology_symbols',
   'ontology_candidates',
   'ontology_actions',
+  'closed_clip_feedback',
 ] as const;
 
 const NESTED_ARRAYS = {
