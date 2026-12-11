@@ -56,7 +56,8 @@ export const LIVELINE_PARCHMENT_INKS: Record<LivelineBookId, string> = {
   oddsborne: '#5a6e7c',
   bandit: '#9a5840',
 };
-export const BOARD_HERO_CAPTION = '% vs each book’s own start · no FX';
+/** The Board line is each active book's signed equity return versus that book's own starting snapshot. Not day P/L, not a dollar mark, not an FX blend. */
+export const BOARD_HERO_CAPTION = 'signed % vs each book’s own start · no FX';
 export const BOARD_HERO_EMPTY = 'no ranked book in ledger';
 /**
  * Board hero path only: last real % mark in each 4h bucket.

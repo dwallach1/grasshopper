@@ -660,7 +660,9 @@ export type DeskPayload = {
   beliefs: import('./beliefs').BeliefUpdateRow[];
   /** Steward no-lesson marks for closed equity clips. Empty until that table is readable. */
   clip_dispositions?: import('./closed-clip-feedback').ClosedClipDisposition[];
-  /** Chip per closed equity clip already on this bundle. `lesson owed`, `lesson #N`, or `covered by #N`. */
+  /** Rows of v_owed_closed_clip_feedback. The same list private.owed_closed_clip_feedback returns. Empty until that view is readable. */
+  owed_closed_clips?: import('./closed-clip-feedback').OwedClosedClip[];
+  /** Chip per closed equity clip already on this bundle. `lesson owed` only when the episode is in owed_closed_clips. */
   closed_clip_feedback?: import('./closed-clip-feedback').ClosedClipFeedbackRow[];
   evidence: ThesisEvidenceRow[];
   scores: ThesisScoreRow[];

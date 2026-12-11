@@ -1,5 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
-import { mapClipDispositions } from './closed-clip-feedback';
+import { mapClipDispositions, mapOwedClosedClips } from './closed-clip-feedback';
 import { z } from 'zod';
 
 import {
@@ -401,7 +401,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       ),
     ]);
 
-    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
+    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
       loadPredictionMarkets(sql),
       loadMemeCoins(sql),
       loadTeam(sql),
@@ -411,6 +411,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       loadLessonWaits(sql),
       loadShadows(sql),
       loadClipDispositions(sql),
+      loadOwedClosedClips(sql),
     ]);
     return {
       ...withScorecard(assembleDesk('postgres', decorateDesk(theses, symbols, {
@@ -453,10 +454,13 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
         open_positions: mapCount(openPositions),
         queued_tasks: mapCount(queuedTasks),
       },
+      clip_dispositions: mapClipDispositions(clipDispositions),
+      owed_closed_clips: mapOwedClosedClips(owedClosedClips),
     }, prediction, meme, team)), scorecard, watchdog, earnings),
       lesson_waits: mapLessonWaits(lessonWaits),
       shadows: mapShadowCandidates(shadows),
       clip_dispositions: mapClipDispositions(clipDispositions),
+      owed_closed_clips: mapOwedClosedClips(owedClosedClips),
     };
   } finally {
     await sql.end({ timeout: 5 });
@@ -467,6 +471,23 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
  * Score columns land in migration 20261019220000. Before that, the select
  * fails and the Book line stays off. The rest of the desk still loads.
  */
+async function loadOwedClosedClips(sql: Sql): Promise<JsonObjectRow[]> {
+  try {
+    return await sql`
+      select episode_id::text, symbol, closed_at, due_at, overdue
+      from public.v_owed_closed_clip_feedback
+      order by due_at asc nulls last, closed_at asc, symbol asc
+    ` as JsonObjectRow[];
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'ledger_view_skipped',
+      view: 'v_owed_closed_clip_feedback',
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return [];
+  }
+}
+
 async function loadClipDispositions(sql: Sql): Promise<JsonObjectRow[]> {
   try {
     return await sql`

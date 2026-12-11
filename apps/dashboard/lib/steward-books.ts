@@ -643,6 +643,10 @@ export function assembleStewardBooks(desk: DeskPayload, nowMs: number): StewardB
     const published = episodeId
       ? (desk.closed_clip_feedback ?? []).find((row) => row.episode_id === episodeId)
       : undefined;
+    const owedKnown = Array.isArray(desk.owed_closed_clips);
+    const owed = owedKnown
+      ? (desk.owed_closed_clips ?? []).some((row) => row.episode_id === episodeId)
+      : undefined;
     const clipChip = published
       ? published.chip
       : episodeId
@@ -652,6 +656,7 @@ export function assembleStewardBooks(desk: DeskPayload, nowMs: number): StewardB
           beliefs: desk.beliefs ?? [],
           disposed: Boolean(disposition),
           disposition,
+          ...(owedKnown ? { owed } : {}),
         })
         : null;
     return {

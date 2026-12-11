@@ -4,10 +4,12 @@ import { join } from 'node:path';
 
 import {
   CLIP_LESSON_OWED,
+  CLIP_PRE_WINDOW,
   closedClipChipLabel,
   clipNoteFollowsChip,
   listClosedClipFeedback,
   mapClipDispositions,
+  mapOwedClosedClips,
 } from './closed-clip-feedback';
 
 const BURL = 'f7715396-6077-4cac-a33d-37030c0863a2';
@@ -59,7 +61,26 @@ describe('closed clip chip', () => {
       beliefs: [],
       disposition: { reason: 'scratch', lesson_id: null },
     })).toBeNull();
+    expect(closedClipChipLabel({
+      episodeId: OLLI,
+      lessons: [],
+      beliefs: [],
+      owed: false,
+    })).toBe(CLIP_PRE_WINDOW);
+    expect(closedClipChipLabel({
+      episodeId: OLLI,
+      lessons: [],
+      beliefs: [],
+      owed: true,
+    })).toBe(CLIP_LESSON_OWED);
+    expect(closedClipChipLabel({
+      episodeId: BURL,
+      lessons: [{ id: 42, episode_id: BURL }],
+      beliefs: [],
+      owed: false,
+    })).toBe('lesson #42');
     expect(clipNoteFollowsChip('lesson owed')).toBe(false);
+    expect(clipNoteFollowsChip(CLIP_PRE_WINDOW)).toBe(false);
     expect(clipNoteFollowsChip('covered by #17')).toBe(false);
     expect(clipNoteFollowsChip('lesson #42')).toBe(true);
     expect(clipNoteFollowsChip(null)).toBe(true);
@@ -75,6 +96,32 @@ describe('closed clip chip', () => {
       beliefs: [],
       clip_dispositions: [],
     })).toEqual([{ episode_id: OLLI, symbol: 'OLLI', chip: CLIP_LESSON_OWED }]);
+  });
+
+  test('the owed view is the only lesson-owed set', () => {
+    expect(listClosedClipFeedback({
+      positions: [
+        { id: OLLI, symbol: 'OLLI', status: 'closed' },
+        { id: BURL, symbol: 'BURL', status: 'closed' },
+      ],
+      lessons: [],
+      beliefs: [],
+      clip_dispositions: [],
+      owed: [{ episode_id: OLLI }],
+    })).toEqual([
+      { episode_id: OLLI, symbol: 'OLLI', chip: CLIP_LESSON_OWED },
+      { episode_id: BURL, symbol: 'BURL', chip: CLIP_PRE_WINDOW },
+    ]);
+    expect(mapOwedClosedClips([
+      { episode_id: OLLI, symbol: 'OLLI', closed_at: '2026-12-08T14:40:02.075Z', due_at: '2026-12-09T21:00:00Z', overdue: true },
+      { episode_id: '  ', symbol: 'X', closed_at: '2026-12-08T14:40:02.075Z', overdue: false },
+    ])).toEqual([{
+      episode_id: OLLI,
+      symbol: 'OLLI',
+      closed_at: '2026-12-08T14:40:02.075Z',
+      due_at: '2026-12-09T21:00:00Z',
+      overdue: true,
+    }]);
   });
 
   test('a disposition row keeps the episode id and drops a blank reason', () => {
@@ -141,5 +188,37 @@ describe('steward dispose closed clip sql', () => {
     expect(sql).not.toMatch(/insert\s+into\s+public\.belief_updates/i);
     expect(sql).not.toContain('7afdd154-0d40-48b9-a36c-49c311bc12f9');
     expect(sql).not.toContain('6d6039ad-36f8-4d07-9199-35619b60ccd3');
+  });
+});
+
+describe('owed clip window and seed queue sql', () => {
+  const sql = readFileSync(join(import.meta.dir, '../../../supabase/schemas/119_owed_clip_window_and_seed_queue.sql'), 'utf8');
+  const migration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261211193000_owed_clip_window_and_seed_queue.sql'), 'utf8');
+
+  test('the migration matches the schema, the desk reads the owed view, and writes stay on the worker', () => {
+    expect(migration).toBe(sql);
+    expect(sql).toContain('public.v_owed_closed_clip_feedback');
+    expect(sql).toContain('from public.v_owed_closed_clip_feedback c');
+    expect(sql).toContain('from public.v_closed_equity_clips c');
+    expect(sql).toContain('not c.has_lesson');
+    expect(sql).toContain('not c.has_belief');
+    expect(sql).toContain('not c.disposed');
+    expect(sql).toContain('seed_requeue_queue_id');
+    expect(sql).toContain('references public.research_queue (id)');
+    expect(sql).toContain("v_target not in ('strategy_test', 'research_queue')");
+    expect(sql).toContain("v_status not in ('open', 'queued', 'claimed', 'pending')");
+    expect(sql).toContain("v_status not in ('queued', 'running')");
+    expect(sql).toContain('grant execute on function public.keep_lesson_as_seed(bigint, text, bigint, text)');
+    expect(sql).toContain('grant execute on function private.keep_lesson_as_seed(bigint, text, bigint, text)');
+    expect(sql).toContain('to quantanamo_worker, service_role;');
+    expect(sql).toContain('grant select on public.v_owed_closed_clip_feedback');
+    expect(sql).toContain('to authenticated, quantanamo_worker, desk_public_reader, service_role;');
+    expect(sql).toContain('revoke all on public.v_owed_closed_clip_feedback');
+    expect(sql).toContain('from public, anon, oddsborne_worker, bandit_worker;');
+    expect(sql).not.toMatch(/grant\s+(insert|update|delete|all)\s+on\s+(table\s+)?public\.v_owed_closed_clip_feedback\s+to\s+desk_public_reader/i);
+    expect(sql).not.toContain('jsonb_populate_record');
+    expect(sql).not.toMatch(/insert\s+into\s+public\.research_lessons/i);
+    expect(sql).not.toMatch(/insert\s+into\s+public\.belief_updates/i);
+    expect(sql).not.toContain('7afdd154-0d40-48b9-a36c-49c311bc12f9');
   });
 });

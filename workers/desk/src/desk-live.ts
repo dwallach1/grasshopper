@@ -337,6 +337,7 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     lesson_waits?: unknown;
     shadows?: unknown;
     clipDispositions?: unknown;
+    owedClosedClips?: unknown;
     read_notes?: unknown;
     generated_at?: unknown;
   };
@@ -346,6 +347,7 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     beliefs: asJsonRows(bag.beliefs),
     lessons: asJsonRows(bag.lessons),
     clipDispositions: asJsonRows(bag.clipDispositions),
+    owedClosedClips: asJsonRows(bag.owedClosedClips),
     cycles: asJsonRows(bag.cycles),
     tests: asJsonRows(bag.tests),
     artifacts: asJsonRows(bag.artifacts),

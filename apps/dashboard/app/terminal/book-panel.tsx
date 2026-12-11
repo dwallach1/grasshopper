@@ -554,6 +554,7 @@ function Fold({
 
 function clipKind(label: string): string {
   if (label === 'lesson owed') return 'owed';
+  if (label === 'pre-window') return 'prewindow';
   if (label.startsWith('covered by #')) return 'covered';
   if (label.startsWith('lesson #')) return 'lesson';
   return 'belief';
