@@ -59,6 +59,8 @@ const ALLOWED_TABLES = new Set([
   'v_open_lesson_tests',
   // Shadow candidates and the earnings sheet label. Optional until migration 20261023180000.
   'v_shadow_candidates', 'v_earnings_sheet', 'v_earnings_sheet_coverage',
+  // Same rows as private.owed_closed_clip_feedback. Optional until that view is applied.
+  'v_owed_closed_clip_feedback',
 ]);
 
 const TABLE_RE = /^\/rest\/v1\/([a-z0-9_]+)$/;
@@ -344,6 +346,8 @@ const EPISODE_BELIEFS_QUERY =
   'belief_updates?select=id,thesis_id,domain_id,agent_id,prior_confidence,new_confidence,rationale,observed_at,meta&or=(meta->>lot_table.eq.position_episodes,meta->>episode_id.not.is.null,meta->>position_episode_id.not.is.null)&order=observed_at.desc,id.desc&limit=400';
 const CLIP_DISPOSITIONS_QUERY =
   'closed_clip_dispositions?select=episode_id,reason,lesson_id&order=recorded_at.desc';
+const OWED_CLOSED_CLIPS_QUERY =
+  'v_owed_closed_clip_feedback?select=episode_id,symbol,closed_at,due_at,overdue&order=due_at.asc.nullslast,closed_at.asc,symbol.asc';
 
 /**
  * wait_kind lands with the resolved-test migration. A 400 keeps the five
@@ -613,7 +617,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     const pnlLimit = mode === 'public' ? PUBLIC_PNL_LIMIT : PNL_TAIL_LIMIT;
     const pmPnlCols = mode === 'public' ? PM_PNL_PUBLIC_COLS : PM_PNL_COLS;
     const memePnlCols = mode === 'public' ? MEME_PNL_PUBLIC_COLS : MEME_PNL_COLS;
-    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
+    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
       Promise.all(tables.map(async ([key, query]) => [
         key,
         key === 'lessons'
@@ -634,6 +638,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       loadLessonWaits(),
       restGet(SHADOWS_QUERY, true),
       restGet(CLIP_DISPOSITIONS_QUERY, true),
+      restGet(OWED_CLOSED_CLIPS_QUERY, true),
     ]);
     refuseManySectionFailures(failures);
     const body: Record<string, unknown> = Object.fromEntries(required);
@@ -682,6 +687,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       lesson_waits: lessonWaits,
       shadows,
       clipDispositions,
+      owedClosedClips,
       pm,
       meme,
       team,

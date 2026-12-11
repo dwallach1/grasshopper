@@ -944,11 +944,13 @@ describe('Books page: one section per steward', () => {
     const olli = '7afdd154-0d40-48b9-a36c-49c311bc12f9';
     const urbn = '74b1eafc-05d2-4f30-8a89-87bd8ba49ab4';
     const mrvl = '1bedb1b3-96ef-482b-a51c-95c95c43943f';
+    const iren = 'd2c144b0-2535-4c51-bf7f-dc593dca86da';
     const payload = desk([], [
       { ...position(burl, 'BURL', EARNINGS), status: 'closed', closed_at: '2026-12-03T14:36:24.943Z', quantity: 0 },
       { ...position(olli, 'OLLI', EARNINGS), status: 'closed', closed_at: '2026-12-08T14:40:02.075Z', quantity: 0 },
       { ...position(urbn, 'URBN', EARNINGS), status: 'closed', closed_at: '2026-11-25T14:52:12.585Z', quantity: 0 },
       { ...position(mrvl, 'MRVL', EARNINGS), status: 'closed', closed_at: '2026-12-04T16:02:59.516Z', quantity: 0 },
+      { ...position(iren, 'IREN', EARNINGS), status: 'closed', closed_at: '2026-08-28T13:46:18.317Z', quantity: 0 },
     ], [{
       id: 42,
       cycle_id: 1,
@@ -972,6 +974,13 @@ describe('Books page: one section per steward', () => {
       lot_table: 'position_episodes',
     }];
     payload.clip_dispositions = [{ episode_id: mrvl, reason: 'already_covered', lesson_id: 17 }];
+    payload.owed_closed_clips = [{
+      episode_id: olli,
+      symbol: 'OLLI',
+      closed_at: '2026-12-08T14:40:02.075Z',
+      due_at: '2026-12-09T21:00:00.000Z',
+      overdue: true,
+    }];
     const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
     const toggle = [...view.host.querySelectorAll('[data-steward="quantanamo"] .books-fold-toggle')]
       .find((node) => node.textContent?.includes('Closed'));
@@ -981,6 +990,8 @@ describe('Books page: one section per steward', () => {
     });
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${burl}"]`).textContent).toContain('lesson #42');
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${olli}"]`).textContent).toContain('lesson owed');
+    expect(button(view.host, `button.books-lot[data-lot="eq-closed:${iren}"]`).textContent).toContain('pre-window');
+    expect(button(view.host, `button.books-lot[data-lot="eq-closed:${iren}"]`).textContent).not.toContain('lesson owed');
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${mrvl}"]`).textContent).toContain('covered by #17');
     expect(button(view.host, `button.books-lot[data-lot="eq-closed:${urbn}"]`).textContent).toContain('belief');
     expect(button(view.host, 'button.books-lot[data-lot="eq:CODA"]').textContent).not.toContain('lesson owed');

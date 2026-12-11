@@ -7,6 +7,16 @@ import { CLOSED_POSITION } from './book-holdings';
 import type { JsonObjectRow } from './ledger-map';
 
 export const CLIP_LESSON_OWED = 'lesson owed';
+/** Outside the owed window, with no lesson, belief, or disposition. Quiet. Not an alarm. */
+export const CLIP_PRE_WINDOW = 'pre-window';
+
+export type OwedClosedClip = {
+  episode_id: string;
+  symbol: string;
+  closed_at: string;
+  due_at: string | null;
+  overdue: boolean;
+};
 
 export type ClosedClipDisposition = {
   episode_id: string;
@@ -29,10 +39,13 @@ function beliefNamesEpisode(row: ChipBelief, episodeId: string): boolean {
 }
 
 /**
- * `lesson #N`, `covered by #N`, `belief`, or `lesson owed`.
+ * `lesson #N`, `covered by #N`, `belief`, `lesson owed`, or `pre-window`.
  * Null when a scratch or no_new_fact disposition is already stored,
  * or when `disposed` is set without a covering lesson.
  * A lesson bound to the episode wins over a disposition.
+ * `owed` true is the row in v_owed_closed_clip_feedback. False is outside that
+ * set: a quiet `pre-window`, not an alarm. Omit `owed` only when the list is
+ * not on the bundle yet.
  */
 export function closedClipChipLabel(input: {
   episodeId: string;
@@ -40,6 +53,7 @@ export function closedClipChipLabel(input: {
   beliefs: readonly ChipBelief[];
   disposed?: boolean;
   disposition?: { reason: string; lesson_id: number | null } | null;
+  owed?: boolean;
 }): string | null {
   const episodeId = input.episodeId.trim();
   if (!episodeId) return null;
@@ -54,12 +68,13 @@ export function closedClipChipLabel(input: {
   }
   if (input.disposed || input.disposition) return null;
   if (input.beliefs.some((row) => beliefNamesEpisode(row, episodeId))) return 'belief';
+  if (input.owed === false) return CLIP_PRE_WINDOW;
   return CLIP_LESSON_OWED;
 }
 
 /** The close note is the bound lesson or belief. An owed or covered chip does not borrow another lesson's words. */
 export function clipNoteFollowsChip(chip: string | null | undefined): boolean {
-  if (chip === CLIP_LESSON_OWED) return false;
+  if (chip === CLIP_LESSON_OWED || chip === CLIP_PRE_WINDOW) return false;
   if (chip?.startsWith('covered by #')) return false;
   return true;
 }
@@ -70,13 +85,20 @@ export type ClosedClipFeedbackRow = {
   chip: string | null;
 };
 
-/** One chip per closed equity lot already on the desk bundle. Does not invent a price. */
+/** One chip per closed equity lot already on the desk bundle. Does not invent a price.
+ * Pass `owed` when the bundle read v_owed_closed_clip_feedback. An empty list
+ * means the function's list is empty: uncovered clips outside it are pre-window.
+ */
 export function listClosedClipFeedback(desk: {
   positions?: readonly { id: string; symbol: string; status: string }[];
   lessons?: readonly ChipLesson[];
   beliefs?: readonly ChipBelief[];
   clip_dispositions?: readonly ClosedClipDisposition[];
+  owed?: readonly { episode_id: string }[];
 }): ClosedClipFeedbackRow[] {
+  const owedIds = desk.owed === undefined
+    ? null
+    : new Set(desk.owed.map((row) => row.episode_id));
   const out: ClosedClipFeedbackRow[] = [];
   for (const row of desk.positions ?? []) {
     if (!CLOSED_POSITION.has(row.status.trim().toLowerCase())) continue;
@@ -93,7 +115,27 @@ export function listClosedClipFeedback(desk: {
         beliefs: desk.beliefs ?? [],
         disposed: Boolean(disposition),
         disposition,
+        ...(owedIds ? { owed: owedIds.has(episodeId) } : {}),
       }),
+    });
+  }
+  return out;
+}
+
+export function mapOwedClosedClips(rows: readonly JsonObjectRow[]): OwedClosedClip[] {
+  const out: OwedClosedClip[] = [];
+  for (const row of rows) {
+    const episodeId = typeof row.episode_id === 'string' ? row.episode_id.trim() : '';
+    const symbol = typeof row.symbol === 'string' ? row.symbol.trim() : '';
+    const closedAt = typeof row.closed_at === 'string' ? row.closed_at.trim() : '';
+    if (!episodeId || !symbol || !closedAt) continue;
+    const dueAt = typeof row.due_at === 'string' && row.due_at.trim() ? row.due_at.trim() : null;
+    out.push({
+      episode_id: episodeId,
+      symbol,
+      closed_at: closedAt,
+      due_at: dueAt,
+      overdue: row.overdue === true || row.overdue === 'true',
     });
   }
   return out;

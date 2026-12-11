@@ -1,5 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
-import { listClosedClipFeedback, mapClipDispositions } from './closed-clip-feedback';
+import { listClosedClipFeedback, mapClipDispositions, mapOwedClosedClips } from './closed-clip-feedback';
 import {
   slimPublicTests,
   strategyTestCounts,
@@ -112,6 +112,9 @@ const EPISODE_BELIEFS_QUERY =
   `belief_updates?select=${BELIEF_COLUMNS}&or=(meta->>lot_table.eq.position_episodes,meta->>episode_id.not.is.null,meta->>position_episode_id.not.is.null)&order=observed_at.desc,id.desc&limit=400`;
 const CLIP_DISPOSITIONS_QUERY =
   'closed_clip_dispositions?select=episode_id,reason,lesson_id&order=recorded_at.desc';
+/** Same rows as private.owed_closed_clip_feedback. Optional until that view is applied. */
+export const OWED_CLOSED_CLIPS_QUERY =
+  'v_owed_closed_clip_feedback?select=episode_id,symbol,closed_at,due_at,overdue&order=due_at.asc.nullslast,closed_at.asc,symbol.asc';
 
 /**
  * Every in-force playbook rule, plus the newest other beliefs for the trail.
@@ -285,7 +288,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restRows('ontology_management_actions?select=id,actor_id,entity_type,entity_key,action,created_at&order=created_at.desc,id.desc&limit=100', auth),
   ]);
 
-  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions] = await Promise.all([
+  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
     loadPredictionMarketsRest(auth),
     loadMemeCoinsRest(auth),
     loadTeamRest(auth),
@@ -295,14 +298,16 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     loadLessonWaitsRest(auth),
     restOptional(SHADOWS_QUERY, auth),
     restOptional(CLIP_DISPOSITIONS_QUERY, auth),
+    restOptional(OWED_CLOSED_CLIPS_QUERY, auth),
   ]);
   return assembleDeskFromRestBag({
     theses, symbols, beliefs, evidence, scores, relations, runs, cloudRuns, cloudTasks,
     automations, catalysts, queue, lessons, postmortems, cycles, tests, artifacts,
     scenarios, agentRuns, accountLatest, accountFirst, positions, exposures,
     intents, proposals, fills, insights, predictions, riskControls, themes,
-    ontologySymbols, candidates, actions, prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows,
+    ontologySymbols, candidates, actions, prediction, meme, team, scorecard, watchdog, earnings,     lessonWaits, shadows,
     clipDispositions,
+    owedClosedClips,
   });
 }
 
@@ -386,6 +391,7 @@ export type RestDeskBag = {
   earnings?: JsonObjectRow[];
   lessonWaits?: JsonObjectRow[];
   clipDispositions?: JsonObjectRow[];
+  owedClosedClips?: JsonObjectRow[];
   shadows?: JsonObjectRow[];
 };
 
@@ -435,6 +441,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
   | 'lessonWaits'
   | 'shadows'
   | 'clipDispositions'
+  | 'owedClosedClips'
 >>): DeskPayload {
   const mappedArtifacts = mapBacktestArtifacts(bag.artifacts ?? []);
   const mappedCycles = mapCycles(bag.cycles ?? []);
@@ -490,6 +497,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
     lesson_waits: mapLessonWaits(bag.lessonWaits ?? []),
     shadows: mapShadowCandidates(bag.shadows ?? []),
     clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
+    owed_closed_clips: mapOwedClosedClips(bag.owedClosedClips ?? []),
   }, bag.prediction, bag.meme, bag.team)), bag.scorecard, bag.watchdog, bag.earnings);
 }
 
@@ -562,6 +570,7 @@ export function assembleDeskFromRestBag(bag: RestDeskBag): DeskPayload {
     lesson_waits: mapLessonWaits(bag.lessonWaits ?? []),
     shadows: mapShadowCandidates(bag.shadows ?? []),
     clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
+    owed_closed_clips: mapOwedClosedClips(bag.owedClosedClips ?? []),
   }, prediction, meme, team)), bag.scorecard, bag.watchdog, bag.earnings);
 }
 
@@ -674,7 +683,11 @@ export function assembleDesk(
 ): DeskPayload {
   return {
     ...body,
-    closed_clip_feedback: listClosedClipFeedback(body),
+    owed_closed_clips: body.owed_closed_clips ?? [],
+    closed_clip_feedback: listClosedClipFeedback({
+      ...body,
+      owed: body.owed_closed_clips ?? [],
+    }),
     generated_at: new Date().toISOString(),
     source,
     routines: assembleRoutines({

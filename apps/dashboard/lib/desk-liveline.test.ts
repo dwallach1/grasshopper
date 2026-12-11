@@ -396,6 +396,7 @@ describe('Board hero NAV lerp / idle', () => {
     expect(hero.unit).toBe('PCT');
     expect(hero.showValue).toBe(false);
     expect(hero.caption).toBe(BOARD_HERO_CAPTION);
+    expect(hero.caption).toContain('signed %');
     expect(hero.caption).not.toContain('NAV');
     expect(hero.series.map((row) => row.id)).toEqual(['quantanamo', 'oddsborne', 'bandit']);
     expect(hero.series.map((row) => row.color)).toEqual([
