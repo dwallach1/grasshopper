@@ -162,6 +162,37 @@ export type ResolvedTestUndisposed = {
   lessons: ResolvedTestLesson[];
 };
 
+/** One survived test with no citing belief and no disposition. */
+export type SurvivedTestUnboundRow = {
+  test_id: number;
+  variant_label: string | null;
+  lesson_id: number | null;
+  age_hours: number | null;
+  /** New York calendar days since tested_at. */
+  age_days: number | null;
+};
+
+/**
+ * Survived tests older than 24 hours that are not bound to a belief and have
+ * no forward-check or bound disposition. Does not change `ok` on /api/health.
+ */
+export type SurvivedTestUnbound = {
+  n: number;
+  gap: boolean;
+  tests: SurvivedTestUnboundRow[];
+};
+
+/** Parchment line. The test id and lesson id only. No price and no dollar P/L. */
+export function survivedUnboundLine(row: SurvivedTestUnboundRow): string {
+  const bits = [`Test ${row.test_id}`];
+  if (row.variant_label) bits.push(row.variant_label);
+  if (row.lesson_id) bits.push(`lesson ${row.lesson_id}`);
+  if (row.age_days === 0) bits.push('survived today');
+  else if (row.age_days === 1) bits.push('1 day ago');
+  else if (row.age_days !== null && row.age_days > 1) bits.push(`${row.age_days} days ago`);
+  return bits.join(', ');
+}
+
 export const EMPTY_LEARNING_GAPS: LearningGapCounts = {
   quantanamo: 0,
   oddsborne: 0,
@@ -425,7 +456,15 @@ export type LessonCompounding = {
   lessons_7d: number;
   playbook_rules_7d: number;
   non_rescore_beliefs_7d: number;
+  /** Beliefs whose confidence changed, plus playbook rules. Null when the payload omitted it. */
+  confidence_moves_7d: number | null;
+  /** Zero-delta trade-close rows and backfills. Not learning. Null when the payload omitted it. */
+  records_7d: number | null;
   open_lessons: number;
+  /** Trade-close lessons that already have an episode-linked belief. Null when omitted. */
+  recorded_lessons: number | null;
+  /** Lessons kept as a seed. Null when omitted. */
+  kept_seeds: number | null;
   open_lessons_older_than_7d: number;
   open_lessons_older_than_14d: number | null;
   open_lessons_older_than_30d: number | null;
@@ -536,7 +575,11 @@ export function lessonCompounding(value: unknown): LessonCompounding | null {
     lessons_7d: lessons,
     playbook_rules_7d: playbook,
     non_rescore_beliefs_7d: nonRescore,
+    confidence_moves_7d: optionalPresentCount(bag, 'confidence_moves_7d'),
+    records_7d: optionalPresentCount(bag, 'records_7d'),
     open_lessons: open,
+    recorded_lessons: optionalPresentCount(bag, 'recorded_lessons'),
+    kept_seeds: optionalPresentCount(bag, 'kept_seeds'),
     open_lessons_older_than_7d: older,
     open_lessons_older_than_14d: optionalPresentCount(bag, 'open_lessons_older_than_14d'),
     open_lessons_older_than_30d: optionalPresentCount(bag, 'open_lessons_older_than_30d'),
@@ -1014,6 +1057,12 @@ export type LedgerWatchdog = {
    * `learning_gaps.resolved_test_undisposed` on the ledger row.
    */
   resolved_test_undisposed: ResolvedTestUndisposed | null;
+  /**
+   * Survived tests with no citing belief and no disposition.
+   * Null when the column is absent. Does not change `ok` on /api/health.
+   * `learning_gaps.survived_test_unbound` on the ledger row is the same count.
+   */
+  survived_test_unbound: SurvivedTestUnbound | null;
   breaches: WatchdogLot[];
   missing: WatchdogLot[];
   issues: WatchdogIssue[];
@@ -1052,6 +1101,7 @@ export function emptyLedgerWatchdog(): LedgerWatchdog {
     lesson_compounding: null,
     closed_clip_feedback: null,
     resolved_test_undisposed: null,
+    survived_test_unbound: null,
     breaches: [],
     missing: [],
     issues: [],
@@ -1339,6 +1389,9 @@ export function mapLedgerWatchdog(raw: unknown): LedgerWatchdog {
     resolved_test_undisposed: summary.resolved_test_undisposed === undefined
       ? null
       : resolvedTestUndisposed(summary.resolved_test_undisposed),
+    survived_test_unbound: summary.survived_test_unbound === undefined
+      ? null
+      : survivedTestUnbound(summary.survived_test_unbound),
     breaches: breachLots,
     missing: rows(bag.missing).map(lot),
     issues: rows(bag.issues).map(issue),
@@ -1450,6 +1503,44 @@ function resolvedTestUndisposed(value: unknown): ResolvedTestUndisposed | null {
     });
   }
   return { n, past_grace: past, grace_days: grace, gap: bag.gap, lessons };
+}
+
+function survivedTestUnbound(value: unknown): SurvivedTestUnbound | null {
+  const bag = record(value);
+  if (!bag) return null;
+  const n = optionalCount(bag.n);
+  if (n === null || typeof bag.gap !== 'boolean') return null;
+  const tests: SurvivedTestUnboundRow[] = [];
+  for (const row of rows(bag.tests)) {
+    const testId = optionalCount(row.test_id);
+    if (testId === null || testId <= 0) continue;
+    const lessonRaw = row.lesson_id;
+    const lessonId = lessonRaw === null || lessonRaw === undefined || lessonRaw === ''
+      ? null
+      : optionalCount(lessonRaw);
+    if (lessonRaw !== null && lessonRaw !== undefined && lessonRaw !== '' && lessonId === null) continue;
+    tests.push({
+      test_id: testId,
+      variant_label: str(row.variant_label),
+      lesson_id: lessonId,
+      age_hours: row.age_hours === null || row.age_hours === undefined || row.age_hours === ''
+        ? null
+        : optionalCount(row.age_hours),
+      age_days: row.age_days === null || row.age_days === undefined || row.age_days === ''
+        ? null
+        : optionalCount(row.age_days),
+    });
+  }
+  return { n, gap: bag.gap, tests };
+}
+
+function copySurvivedTestUnbound(value: SurvivedTestUnbound | null): SurvivedTestUnbound | null {
+  if (!value) return null;
+  return {
+    n: value.n,
+    gap: value.gap,
+    tests: value.tests.map((row) => ({ ...row })),
+  };
 }
 
 function copyResolvedTestUndisposed(value: ResolvedTestUndisposed | null): ResolvedTestUndisposed | null {
@@ -1664,6 +1755,11 @@ export function watchdogHealthSummary(
    * Does not change `ok`.
    */
   resolved_test_undisposed: ResolvedTestUndisposed | null;
+  /**
+   * Survived tests not yet bound. Null when the column is absent.
+   * Does not change `ok`.
+   */
+  survived_test_unbound: SurvivedTestUnbound | null;
   /** Sequence versus max(id). Null when the column is absent. Does not change `ok`. */
   research_id_sequences: ResearchIdSequences | null;
   /** Plain sentence when a sequence lags. Null when both are caught up. Does not change `ok`. */
@@ -1701,6 +1797,7 @@ export function watchdogHealthSummary(
   const compounding = copyLessonCompounding(w.lesson_compounding);
   const compoundingStalled = compounding?.stalled === true;
   const resolved = copyResolvedTestUndisposed(w.resolved_test_undisposed);
+  const unbound = copySurvivedTestUnbound(w.survived_test_unbound);
   return {
     watchdog_available: w.available,
     invalidation_breaches: w.invalidation_breaches,
@@ -1725,7 +1822,8 @@ export function watchdogHealthSummary(
     learning_loop_stalled: learning_stalls.length > 0
       || ontology_freshness?.learning_loop === true
       || compoundingStalled
-      || resolved?.gap === true,
+      || resolved?.gap === true
+      || unbound?.gap === true,
     learning_loop_reason: compoundingStalled ? compounding?.reason ?? null : null,
     lesson_compounding: compounding,
     closed_clip_feedback: w.closed_clip_feedback
@@ -1737,6 +1835,7 @@ export function watchdogHealthSummary(
       }
       : null,
     resolved_test_undisposed: resolved,
+    survived_test_unbound: unbound,
     research_id_sequences: w.research_id_sequences
       ? {
         research_cycles: { ...w.research_id_sequences.research_cycles },

@@ -129,7 +129,7 @@ export function LessonQueue({
       />
       {grouped.scored.length ? (
         <>
-          <p className="books-section-label">Already moved confidence · {grouped.scored.length}</p>
+          <p className="books-section-label">Recorded from a close · {grouped.scored.length}</p>
           <ul className="review-list">
             {grouped.scored.map((row) => (
               <LessonCard

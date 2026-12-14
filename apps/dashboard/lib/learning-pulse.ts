@@ -18,7 +18,12 @@ import { forecastVsMarketLines } from './steward-scorecard';
 
 export type LearningPulse = {
   to_review: number;
+  /** Playbook candidates: not incorporated, not retired, not a recorded close, not a kept seed. */
   lessons_open: number;
+  /** Trade-close lessons whose episode-linked belief already exists. Not open. */
+  recorded_lessons: number;
+  /** Lessons kept as a seed. Not open, and not a recorded close. */
+  kept_seeds: number;
   lessons_incorporated: number;
   beliefs_in_force: number;
   open_books: number;
@@ -51,9 +56,14 @@ export function assembleLearningPulse(desk: DeskPayload): LearningPulse {
   const live = assembleBookHoldings(desk).rows.filter((row) => row.life === 'live');
   const gates = live.map(liveBookGate);
   const forecast = forecastVsMarketLines(desk.scorecard?.forecast ?? [], retiredStewardSlugs(desk));
+  const stillThere = (row: { incorporated: boolean; retired_at?: string | null }) => !row.incorporated && !row.retired_at;
+  const recorded = lessons.filter((row) => stillThere(row) && scored.has(String(row.id)));
+  const kept = lessons.filter((row) => stillThere(row) && !scored.has(String(row.id)) && Boolean(row.seed_kept_at));
   return {
     to_review: leanPendingCandidates(desk.ontology_candidates ?? []).length,
-    lessons_open: lessons.filter((row) => !row.incorporated && !row.retired_at && !scored.has(String(row.id)) && !earningsBound.has(String(row.id))).length,
+    lessons_open: lessons.filter((row) => stillThere(row) && !scored.has(String(row.id)) && !earningsBound.has(String(row.id)) && !row.seed_kept_at).length,
+    recorded_lessons: recorded.length,
+    kept_seeds: kept.length,
     lessons_incorporated: lessons.filter((row) => row.incorporated || earningsBound.has(String(row.id))).length,
     beliefs_in_force: assemblePlaybookRules(desk.beliefs ?? []).length,
     open_books: live.length,
@@ -69,6 +79,8 @@ export function learningPulseSummary(pulse: LearningPulse): LearningPulse {
   return {
     to_review: pulse.to_review,
     lessons_open: pulse.lessons_open,
+    recorded_lessons: pulse.recorded_lessons,
+    kept_seeds: pulse.kept_seeds,
     lessons_incorporated: pulse.lessons_incorporated,
     beliefs_in_force: pulse.beliefs_in_force,
     open_books: pulse.open_books,
@@ -111,7 +123,7 @@ export type LearningPulseControl =
   | 'focus_lots';
 
 export type LearningPulsePart = {
-  key: 'to_review' | 'lessons' | 'beliefs' | 'open_books' | 'tagged' | 'legacy' | 'missing' | 'forecast';
+  key: 'to_review' | 'lessons' | 'recorded' | 'beliefs' | 'open_books' | 'tagged' | 'legacy' | 'missing' | 'forecast';
   text: string;
   control: LearningPulseControl;
   thesisId: string | null;
@@ -155,6 +167,14 @@ export function learningPulseParts(
       control: options.lessonsOnParchment ? 'focus_lessons' : 'count',
       thesisId: null,
     },
+    ...(pulse.recorded_lessons > 0
+      ? [{
+        key: 'recorded' as const,
+        text: pulse.recorded_lessons === 1 ? '1 close recorded' : `${pulse.recorded_lessons} closes recorded`,
+        control: 'count' as const,
+        thesisId: null,
+      }]
+      : []),
     {
       key: 'beliefs',
       text: beliefLabel(pulse.beliefs_in_force),

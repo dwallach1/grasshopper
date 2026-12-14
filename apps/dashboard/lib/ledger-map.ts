@@ -295,6 +295,10 @@ const LessonSchema = z
       if (value === undefined || value === null || value === '') return null;
       return requireIso(value, 'retired_at');
     }),
+    seed_kept_at: z.union([z.string(), z.date(), z.null()]).optional().transform((value) => {
+      if (value === undefined || value === null || value === '') return null;
+      return requireIso(value, 'seed_kept_at');
+    }),
     episode_id: z.union([z.string(), z.null()]).optional().transform((value) => {
       if (value == null) return null;
       const trimmed = value.trim();

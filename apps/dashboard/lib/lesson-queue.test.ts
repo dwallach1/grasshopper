@@ -168,7 +168,7 @@ describe('Lessons parchment', () => {
     expect(view.host.textContent).toContain('Needs a disposition · 1');
     expect(view.host.textContent).toContain('Ready to write into the playbook · 1');
     expect(view.host.textContent).toContain('Still waiting on a test · 1');
-    expect(view.host.textContent).toContain('Already moved confidence · 1');
+    expect(view.host.textContent).toContain('Recorded from a close · 1');
     expect(view.host.textContent).toContain('In the playbook · 2');
     const readyIds = [...view.host.querySelectorAll('ul[data-lesson-lane="ready"] [data-lesson]')]
       .map((node) => node.getAttribute('data-lesson'));

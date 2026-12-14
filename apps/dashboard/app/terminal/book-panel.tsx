@@ -30,12 +30,15 @@ import {
   ontologyFreshnessLine,
   researchIdSequenceLine,
   readyToFoldLine,
+  survivedUnboundLine,
   repeatsNeedVerdictLine,
   ruleNotTakingIsAlarm,
   ruleNotTakingStatusLine,
   type LessonCompounding,
   type RuleNotTaking,
+  type SurvivedTestUnboundRow,
 } from '../../lib/ledger-watchdog';
+import { assembleLearningPulse } from '../../lib/learning-pulse';
 import {
   lessonAgeDays,
   lessonAgeLine,
@@ -215,6 +218,44 @@ function LearnedNotFolded({ compounding }: { compounding: LessonCompounding | nu
   );
 }
 
+function FoldGap({ compounding }: { compounding: LessonCompounding | null | undefined }) {
+  const days = compounding?.days_since_last_incorporation;
+  const lessons = compounding?.lessons_7d;
+  if (days === null || days === undefined || lessons === undefined || days < 5 || lessons < 5) return null;
+  const dayWord = days === 1 ? 'day' : 'days';
+  return (
+    <p className="thesis-lede" data-fold-gap={days}>
+      {`No lesson folded into the playbook in ${days} ${dayWord} while ${lessons} arrived`}
+    </p>
+  );
+}
+
+function RecordedCloses({ count }: { count: number }) {
+  if (count < 1) return null;
+  const word = count === 1 ? 'close recorded' : 'closes recorded';
+  return (
+    <p className="books-note is-muted" data-recorded-closes={count}>
+      {count} {word}
+    </p>
+  );
+}
+
+function SurvivedUnbound({ rows }: { rows: readonly SurvivedTestUnboundRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <section className="books-learned" aria-label="Survived, not yet bound" data-survived-unbound={rows.length}>
+      <p className="books-section-label">Survived, not yet bound</p>
+      <ul className="books-waiting">
+        {rows.map((row) => (
+          <li key={row.test_id} data-unbound-test={row.test_id} data-unbound-lesson={row.lesson_id ?? undefined}>
+            <p className="books-note">{survivedUnboundLine(row)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CameBack({ id, counts }: { id: number; counts: ReadonlyMap<number, number> }) {
   const line = cameBackLine(counts.get(id));
   if (!line) return null;
@@ -243,6 +284,7 @@ export function BookPanel({
   onReviewed?: () => void;
 }) {
   const nowMs = Date.parse(nowIso ?? desk.generated_at);
+  const pulse = useMemo(() => assembleLearningPulse(desk), [desk]);
   const ontologyLine = ontologyFreshnessLine(desk.watchdog?.ontology_freshness ?? null);
   const sequenceLine = researchIdSequenceLine(desk.watchdog?.research_id_sequences ?? null);
   const sheetLine = earningsSheetStaleLine(desk.watchdog?.earnings_sheet_stale ?? null);
@@ -347,6 +389,9 @@ export function BookPanel({
             unclassifiedRepeats={desk.watchdog?.unclassified_repeats}
           />
           <LearnedNotFolded compounding={desk.watchdog?.lesson_compounding} />
+          <FoldGap compounding={desk.watchdog?.lesson_compounding} />
+          <RecordedCloses count={pulse.recorded_lessons} />
+          <SurvivedUnbound rows={desk.watchdog?.survived_test_unbound?.tests ?? []} />
         </header>
         {books.sections.map((section) => (
           <StewardSection
@@ -1037,7 +1082,7 @@ function ThesisBody({
       />
       {scoredLessons.length ? (
         <>
-          <p className="books-section-label">Already moved confidence · {scoredLessons.length}</p>
+          <p className="books-section-label">Recorded from a close · {scoredLessons.length}</p>
           <ul className="thesis-evidence books-lessons books-scored">
             {scoredLessons.map((row) => {
               const move = closeMoveLine(closeBeliefForLesson(row.id, beliefs) ?? {

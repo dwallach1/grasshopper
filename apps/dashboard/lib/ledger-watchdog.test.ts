@@ -14,6 +14,7 @@ import {
   earningsSheetStaleLine,
   lessonCompounding,
   mapLedgerWatchdog,
+  survivedUnboundLine,
   ontologyFreshnessLine,
   agingLessonsLine,
   needsDispositionLine,
@@ -1540,5 +1541,78 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(fix).toMatch(/grant select on public\.v_ledger_watchdog\s+to authenticated, quantanamo_worker, desk_public_reader, service_role/);
     expect(fix).toMatch(/grant select on public\.v_ledger_watchdog_base\s+to authenticated, quantanamo_worker, desk_public_reader, service_role/);
     expect(fix).not.toMatch(/oddsborne_worker|bandit_worker/);
+  });
+
+  test('zero-delta closes are records, and a survived test with no belief is unbound', () => {
+    const sql = readFileSync(join(import.meta.dir, '../../../supabase/schemas/121_learning_measurement.sql'), 'utf8');
+    const migration = readFileSync(join(import.meta.dir, '../../../supabase/migrations/20261214210000_learning_measurement.sql'), 'utf8');
+    expect(migration).toBe(sql);
+    expect(sql).toContain('confidence_moves_7d');
+    expect(sql).toContain('records_7d');
+    expect(sql).toContain('recorded_lessons');
+    expect(sql).toContain('kept_seeds');
+    expect(sql).toContain('No lesson folded into the playbook in ');
+    expect(sql).toContain("b.new_confidence <> b.prior_confidence");
+    expect(sql).toContain("coalesce(b.meta->>'kind', '') = 'playbook_rule'");
+    expect(sql).toContain('owed_backfill');
+    expect(sql).toContain('survived_test_unbound');
+    expect(sql).toContain('forward_check');
+    expect(sql).toContain('jsonb_populate_record');
+    expect(sql).toContain("if def ilike '%jsonb_populate_record%'");
+    expect(sql).not.toMatch(/jsonb_populate_record\s*\(/);
+    expect(sql).toContain('grant execute on function public.survived_test_unbound()');
+    expect(sql).toContain('to authenticated, quantanamo_worker, desk_public_reader, service_role');
+    expect(sql).toContain('grant select on table public.survived_test_dispositions');
+    expect(sql).toContain('to authenticated, desk_public_reader, quantanamo_worker, service_role');
+    expect(sql).toContain('revoke insert, update, delete, truncate on table public.survived_test_dispositions');
+    expect(sql).toContain('from public, anon, authenticated, desk_public_reader, quantanamo_worker, oddsborne_worker, bandit_worker');
+    expect(sql).toContain('grant execute on function public.dispose_survived_test(jsonb)');
+    expect(sql).toContain('to quantanamo_worker, service_role');
+    expect(sql).toContain('revoke all on function public.dispose_survived_test(jsonb)');
+    expect(sql).toContain('from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker');
+    expect(sql).not.toMatch(/grant execute on function public\.dispose_survived_test\(jsonb\)\s+to [^;]*(desk_public_reader|anon|authenticated|oddsborne_worker|bandit_worker)/);
+
+    const row = {
+      n: 1,
+      gap: true,
+      tests: [{
+        test_id: 82,
+        variant_label: 'day0_open_chase_large_surprise_gap_v1',
+        lesson_id: 358,
+        age_hours: 66,
+        age_days: 3,
+      }],
+    };
+    const mapped = mapLedgerWatchdog({ summary: [{ open_lots: 1, survived_test_unbound: row }] });
+    expect(mapped.survived_test_unbound).toEqual(row);
+    expect(survivedUnboundLine(row.tests[0])).toBe(
+      'Test 82, day0_open_chase_large_surprise_gap_v1, lesson 358, 3 days ago',
+    );
+    const health = watchdogHealthSummary(mapped);
+    expect(health.survived_test_unbound).toEqual(row);
+    expect(health.learning_loop_stalled).toBe(true);
+    expect(health.survived_test_unbound).not.toBe(mapped.survived_test_unbound);
+
+    const quiet = lessonCompounding({
+      lessons_7d: 36,
+      playbook_rules_7d: 2,
+      non_rescore_beliefs_7d: 31,
+      confidence_moves_7d: 3,
+      records_7d: 28,
+      open_lessons: 32,
+      recorded_lessons: 17,
+      kept_seeds: 7,
+      open_lessons_older_than_7d: 20,
+      stalled: true,
+      reason: 'No lesson folded into the playbook in 5 days while 36 arrived',
+      days_since_last_incorporation: 5,
+      ready_to_fold: [],
+    });
+    expect(quiet?.confidence_moves_7d).toBe(3);
+    expect(quiet?.records_7d).toBe(28);
+    expect(quiet?.open_lessons).toBe(32);
+    expect(quiet?.recorded_lessons).toBe(17);
+    expect(quiet?.kept_seeds).toBe(7);
+    expect(quiet?.reason).toBe('No lesson folded into the playbook in 5 days while 36 arrived');
   });
 });
