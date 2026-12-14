@@ -1556,21 +1556,17 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(sql).toContain("coalesce(b.meta->>'kind', '') = 'playbook_rule'");
     expect(sql).toContain('owed_backfill');
     expect(sql).toContain('survived_test_unbound');
-    expect(sql).toContain('forward_check');
+    expect(sql).toContain('and l.seed_kept_at is null');
+    expect(sql).toContain('A kept seed is already a disposition');
+    expect(sql).not.toContain('dispose_survived_test');
+    expect(sql).not.toContain('survived_test_dispositions');
+    expect(sql).not.toContain('forward_check');
     expect(sql).toContain('jsonb_populate_record');
     expect(sql).toContain("if def ilike '%jsonb_populate_record%'");
     expect(sql).not.toMatch(/jsonb_populate_record\s*\(/);
     expect(sql).toContain('grant execute on function public.survived_test_unbound()');
     expect(sql).toContain('to authenticated, quantanamo_worker, desk_public_reader, service_role');
-    expect(sql).toContain('grant select on table public.survived_test_dispositions');
-    expect(sql).toContain('to authenticated, desk_public_reader, quantanamo_worker, service_role');
-    expect(sql).toContain('revoke insert, update, delete, truncate on table public.survived_test_dispositions');
-    expect(sql).toContain('from public, anon, authenticated, desk_public_reader, quantanamo_worker, oddsborne_worker, bandit_worker');
-    expect(sql).toContain('grant execute on function public.dispose_survived_test(jsonb)');
-    expect(sql).toContain('to quantanamo_worker, service_role');
-    expect(sql).toContain('revoke all on function public.dispose_survived_test(jsonb)');
-    expect(sql).toContain('from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker');
-    expect(sql).not.toMatch(/grant execute on function public\.dispose_survived_test\(jsonb\)\s+to [^;]*(desk_public_reader|anon|authenticated|oddsborne_worker|bandit_worker)/);
+    expect(sql).not.toMatch(/grant (insert|update|delete|execute on function public\.dispose)/);
 
     const row = {
       n: 1,

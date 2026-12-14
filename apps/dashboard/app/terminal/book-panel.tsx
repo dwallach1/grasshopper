@@ -285,6 +285,14 @@ export function BookPanel({
 }) {
   const nowMs = Date.parse(nowIso ?? desk.generated_at);
   const pulse = useMemo(() => assembleLearningPulse(desk), [desk]);
+  const unboundRows = useMemo(() => {
+    const block = desk.watchdog?.survived_test_unbound;
+    if (!block || block.n < 1) return [];
+    const kept = new Set(
+      (desk.lessons ?? []).filter((row) => row.seed_kept_at).map((row) => row.id),
+    );
+    return block.tests.filter((row) => row.lesson_id === null || !kept.has(row.lesson_id));
+  }, [desk.lessons, desk.watchdog?.survived_test_unbound]);
   const ontologyLine = ontologyFreshnessLine(desk.watchdog?.ontology_freshness ?? null);
   const sequenceLine = researchIdSequenceLine(desk.watchdog?.research_id_sequences ?? null);
   const sheetLine = earningsSheetStaleLine(desk.watchdog?.earnings_sheet_stale ?? null);
@@ -391,7 +399,7 @@ export function BookPanel({
           <LearnedNotFolded compounding={desk.watchdog?.lesson_compounding} />
           <FoldGap compounding={desk.watchdog?.lesson_compounding} />
           <RecordedCloses count={pulse.recorded_lessons} />
-          <SurvivedUnbound rows={desk.watchdog?.survived_test_unbound?.tests ?? []} />
+          <SurvivedUnbound rows={unboundRows} />
         </header>
         {books.sections.map((section) => (
           <StewardSection

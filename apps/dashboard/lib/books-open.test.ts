@@ -1762,12 +1762,46 @@ describe('Books page: one section per steward', () => {
     expect(gap?.textContent).toBe('No lesson folded into the playbook in 5 days while 36 arrived');
     const recorded = view.host.querySelector('[data-recorded-closes]');
     expect(recorded?.textContent).toBe('1 close recorded');
-    const unbound = view.host.querySelector('[data-survived-unbound]');
+    expect(view.host.querySelector('[data-survived-unbound]')).toBeNull();
+    expect(view.host.textContent).not.toContain('Survived, not yet bound');
+    view.unmount();
+
+    payload.watchdog = {
+      ...payload.watchdog,
+      survived_test_unbound: {
+        n: 1,
+        gap: true,
+        tests: [{
+          test_id: 90,
+          variant_label: 'still_open_v1',
+          lesson_id: 400,
+          age_hours: 48,
+          age_days: 2,
+        }],
+      },
+    };
+    payload.lessons = [
+      ...(payload.lessons ?? []),
+      {
+        id: 400,
+        cycle_id: 1,
+        test_id: 90,
+        thesis_id: EARNINGS,
+        lesson_type: 'positive_result',
+        summary: 'Still open',
+        market_regime: null,
+        incorporated: false,
+        created_at: AT,
+      },
+    ];
+    const shown = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const unbound = shown.host.querySelector('[data-survived-unbound]');
     expect(unbound?.textContent).toContain('Survived, not yet bound');
-    expect(unbound?.querySelector('[data-unbound-test="82"]')?.textContent).toBe(
-      'Test 82, day0_open_chase_large_surprise_gap_v1, lesson 358, 3 days ago',
+    expect(unbound?.querySelector('[data-unbound-test="90"]')?.textContent).toBe(
+      'Test 90, still_open_v1, lesson 400, 2 days ago',
     );
     expect(unbound?.textContent).not.toMatch(/\$/);
-    view.unmount();
+    expect(shown.host.querySelector('[data-unbound-test="82"]')).toBeNull();
+    shown.unmount();
   });
 });
