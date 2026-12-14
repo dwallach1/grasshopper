@@ -1555,6 +1555,11 @@ describe('10/8 NBIS and CODA breach replay', () => {
     expect(sql).toContain("b.new_confidence <> b.prior_confidence");
     expect(sql).toContain("coalesce(b.meta->>'kind', '') = 'playbook_rule'");
     expect(sql).toContain('owed_backfill');
+    expect(sql).toContain("pg_catalog.strpos(pg_catalog.lower(coalesce(b.meta->>'writer', '')), 'backfill') > 0");
+    expect(sql).not.toContain('pg_catalog.position');
+    expect(sql).toContain('earnings_bound');
+    expect(sql).toContain("coalesce(b.meta->>'kind', '') = 'earnings_print'");
+    expect(sql).toContain("c.external_key = 'earnings-print:' || pg_catalog.btrim(b.meta->>'lot_id')");
     expect(sql).toContain('survived_test_unbound');
     expect(sql).toContain('and l.seed_kept_at is null');
     expect(sql).toContain('A kept seed is already a disposition');

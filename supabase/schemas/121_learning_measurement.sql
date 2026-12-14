@@ -118,7 +118,9 @@ grant execute on function public.survived_test_unbound()
 -- ---------------------------------------------------------------- compounding
 
 -- Open means a playbook candidate: not incorporated, not retired, not a kept
--- seed, and not a trade-close lesson whose episode-linked belief already exists.
+-- seed, not a trade-close lesson whose episode-linked belief already exists,
+-- and not an earnings_print lesson an earnings_print belief already names
+-- (by research_lesson_id, or by the cycle key earnings-print:{lot_id}).
 -- Recorded closes and kept seeds are their own counts.
 create or replace function public.lesson_compounding()
 returns jsonb
@@ -139,7 +141,25 @@ as $$
         from public.belief_updates b
         where coalesce(b.meta->>'kind', '') = 'trade_close_lesson'
           and b.meta->>'research_lesson_id' = l.id::text
-      ) as recorded_close
+      ) as recorded_close,
+      exists (
+        select 1
+        from public.belief_updates b
+        where coalesce(b.meta->>'kind', '') = 'earnings_print'
+          and l.lesson_type = 'earnings_print'
+          and (
+            b.meta->>'research_lesson_id' = l.id::text
+            or (
+              nullif(pg_catalog.btrim(coalesce(b.meta->>'lot_id', '')), '') is not null
+              and exists (
+                select 1
+                from public.research_cycles c
+                where c.id = l.cycle_id
+                  and c.external_key = 'earnings-print:' || pg_catalog.btrim(b.meta->>'lot_id')
+              )
+            )
+          )
+      ) as earnings_bound
     from public.research_lessons l
   ),
   place as (
@@ -167,6 +187,7 @@ as $$
         p.incorporated is distinct from true
         and p.retired_at is null
         and not p.recorded_close
+        and not p.earnings_bound
         and exists (
           select 1
           from public.research_lessons l
@@ -278,7 +299,7 @@ as $$
           and (
             coalesce(b.meta->>'kind', '') = 'trade_close_lesson'
             or b.meta ? 'owed_backfill'
-            or pg_catalog.position('backfill' in pg_catalog.lower(coalesce(b.meta->>'writer', ''))) > 0
+            or pg_catalog.strpos(pg_catalog.lower(coalesce(b.meta->>'writer', '')), 'backfill') > 0
           )
           and coalesce(b.meta->>'kind', '') is distinct from 'playbook_rule'
           and not coalesce(b.new_confidence <> b.prior_confidence, false)) as records_7d,
@@ -467,7 +488,7 @@ as $$
 $$;
 
 comment on function public.lesson_compounding() is
-  'Lesson to belief compounding. confidence_moves_7d counts beliefs in 7 days whose new_confidence differs from prior_confidence, plus playbook_rule rows. records_7d counts zero-delta trade_close_lesson rows and backfill rows in that window; those are not learning. open_lessons are playbook candidates: not incorporated, not retired, not a kept seed, and not a trade-close lesson that already has its episode-linked belief. recorded_lessons and kept_seeds are those other counts. days_since_last_incorporation is New York calendar days since the newest playbook_rule belief. stalled is true when that gap is at least 5 days and lessons_7d is at least 5, or lessons_7d is at least 5 and playbook_rules_7d is 0 and the 5-day sentence does not already cover it, or a ready lesson has been open more than 3 days, or open candidates older than 14 days grew week over week or that count is over 10. reason includes "No lesson folded into the playbook in N days while M arrived" for the 5-day gap. Does not incorporate, retire, write a belief, or make /api/health not-ok.';
+  'Lesson to belief compounding. confidence_moves_7d counts beliefs in 7 days whose new_confidence differs from prior_confidence, plus playbook_rule rows. records_7d counts zero-delta trade_close_lesson rows and backfill rows in that window; those are not learning. open_lessons are playbook candidates: not incorporated, not retired, not a kept seed, not a trade-close lesson that already has its episode-linked belief, and not an earnings_print lesson an earnings_print belief already names. recorded_lessons and kept_seeds are those other counts. days_since_last_incorporation is New York calendar days since the newest playbook_rule belief. stalled is true when that gap is at least 5 days and lessons_7d is at least 5, or lessons_7d is at least 5 and playbook_rules_7d is 0 and the 5-day sentence does not already cover it, or a ready lesson has been open more than 3 days, or open candidates older than 14 days grew week over week or that count is over 10. reason includes "No lesson folded into the playbook in N days while M arrived" for the 5-day gap. Does not incorporate, retire, write a belief, or make /api/health not-ok.';
 
 revoke all on function public.lesson_compounding() from public, anon, authenticated, desk_public_reader, quantanamo_worker, oddsborne_worker, bandit_worker;
 grant execute on function public.lesson_compounding() to service_role;
