@@ -98,6 +98,8 @@ describe('public slim /api/desk hydrate', () => {
     expect(assembleLearningPulse(desk)).toEqual({
       to_review: 0,
       lessons_open: 0,
+      recorded_lessons: 0,
+      kept_seeds: 0,
       lessons_incorporated: 0,
       beliefs_in_force: 0,
       open_books: 1,

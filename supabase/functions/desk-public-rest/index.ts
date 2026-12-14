@@ -175,7 +175,7 @@ const REQUIRED: Array<[string, string]> = [
   ['automations', 'codex_automations?select=id,name,status,rrule,model,next_run_at,last_run_at&order=status.asc,name.asc'],
   ['catalysts', 'catalysts?select=id,thesis_id,symbol,catalyst_type,event_date,summary,source,status,created_at&order=event_date.asc,created_at.desc'],
   ['queue', 'research_queue?select=id,priority,status,topic,reason,source,created_at,updated_at&order=priority.desc,created_at.desc'],
-  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,created_at&order=created_at.desc,id.desc'],
+  ['lessons', 'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,seed_kept_at,created_at&order=created_at.desc,id.desc'],
   ['postmortems', 'postmortems?select=id,trade_proposal_id,thesis_id,created_at,outcome,lesson&order=created_at.desc,id.desc&limit=40'],
   ['cycles', 'research_cycles?select=id,external_key,thesis_id,hypothesis,preregistered_outcome,preregistered_at,stage,status,iteration,market_regime&order=updated_at.desc,id.desc'],
   ['tests', 'strategy_tests?select=id,external_key,cycle_id,variant_label,status,total_return,max_drawdown,deflated_sharpe,cost_multiplier,stress_regime,failure_reason,autopsy,tested_at,price_source,window_start,window_end,symbols,params_json&order=tested_at.desc,id.desc'],
@@ -338,6 +338,8 @@ function queryTable(query: string): string {
   return query.split('?')[0] ?? '';
 }
 
+const LESSONS_BEFORE_SEED_QUERY =
+  'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,created_at&order=created_at.desc,id.desc';
 const LESSONS_BEFORE_EPISODE_QUERY =
   'research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&order=created_at.desc,id.desc';
 const LESSONS_BEFORE_RETIREMENT_QUERY =
@@ -380,7 +382,14 @@ async function loadResearchLessons(query: string, failures: string[]): Promise<u
   } catch (error) {
     const message = error instanceof Error ? error.message : 'unknown';
     if (message.includes(':400')) {
-      console.error(JSON.stringify({ event: 'desk_lessons_episode_id_absent', error: message }));
+      console.error(JSON.stringify({ event: 'desk_lessons_seed_kept_absent', error: message }));
+      try {
+        return await restGet(LESSONS_BEFORE_SEED_QUERY);
+      } catch (seedError) {
+        const seedMessage = seedError instanceof Error ? seedError.message : 'unknown';
+        if (!seedMessage.includes(':400')) throw seedError;
+        console.error(JSON.stringify({ event: 'desk_lessons_episode_id_absent', error: seedMessage }));
+      }
       try {
         return await restGet(LESSONS_BEFORE_EPISODE_QUERY);
       } catch (retry) {

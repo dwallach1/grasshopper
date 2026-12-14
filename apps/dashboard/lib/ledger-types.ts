@@ -158,6 +158,8 @@ export type LessonRow = {
   incorporated: boolean;
   /** Set when the lesson was retired. Absent on a payload from before that column. */
   retired_at?: string | null;
+  /** Set when the lesson was kept as a seed. Absent until that column is selected. */
+  seed_kept_at?: string | null;
   /** Closed position_episodes id this lesson names. Absent until that column is selected. */
   episode_id?: string | null;
   created_at: string;

@@ -771,7 +771,7 @@ describe('Books page: one section per steward', () => {
     expect(detail?.querySelector('.books-close-move')?.textContent).not.toMatch(/\$|18/);
     expect(detail?.textContent).toContain('Needs a disposition · 1');
     expect(detail?.textContent).toContain('Ready to write into the playbook · 1');
-    expect(detail?.textContent).toContain('Already moved confidence · 1');
+    expect(detail?.textContent).toContain('Recorded from a close · 1');
     expect(detail?.textContent).not.toContain('Ready to write into the playbook · 3');
     expect(detail?.querySelector('[data-lesson-lane="waiting"]')).toBeNull();
     expect(detail?.querySelector('[data-lesson="142"] .books-lesson-age')?.textContent).toBe('Open 15 days');
@@ -1672,5 +1672,136 @@ describe('Books page: one section per steward', () => {
     expect(block?.textContent).not.toContain('disposition');
     expect(view.host.querySelector('.books-operator')).toBeNull();
     view.unmount();
+  });
+
+  test('a survived test that is not bound is named, and a recorded close is a quiet count', async () => {
+    const payload = desk();
+    payload.lessons = [
+      ...(payload.lessons ?? []),
+      {
+        id: 343,
+        cycle_id: 1,
+        test_id: null,
+        thesis_id: EARNINGS,
+        lesson_type: 'trade_close_lesson',
+        summary: 'IREN closed-trade lesson',
+        market_regime: null,
+        incorporated: false,
+        created_at: AT,
+      },
+      {
+        id: 358,
+        cycle_id: 1,
+        test_id: 82,
+        thesis_id: EARNINGS,
+        lesson_type: 'positive_result',
+        summary: 'Test 82 survived',
+        market_regime: null,
+        incorporated: false,
+        seed_kept_at: '2026-12-14T16:57:56.152Z',
+        created_at: AT,
+      },
+    ];
+    payload.beliefs = [
+      ...(payload.beliefs ?? []),
+      {
+        id: 'b-iren',
+        thesis_id: EARNINGS,
+        domain_id: null,
+        agent_id: null,
+        prior_confidence: 23,
+        new_confidence: 23,
+        rationale: 'IREN closed-trade lesson',
+        observed_at: AT,
+        kind: 'trade_close_lesson',
+        rules: [],
+        steward: 'quantanamo',
+        research_lesson_id: '343',
+        lot_id: null,
+        pnl_sign: 1,
+      },
+    ];
+    payload.watchdog = {
+      ...emptyLedgerWatchdog(),
+      available: true,
+      lesson_compounding: {
+        lessons_7d: 36,
+        playbook_rules_7d: 2,
+        non_rescore_beliefs_7d: 31,
+        confidence_moves_7d: 3,
+        records_7d: 28,
+        open_lessons: 32,
+        recorded_lessons: 17,
+        kept_seeds: 7,
+        open_lessons_older_than_7d: 20,
+        open_lessons_older_than_14d: null,
+        open_lessons_older_than_30d: null,
+        open_lessons_older_than_14d_prior_week: null,
+        days_since_last_incorporation: 5,
+        oldest_open_lesson: null,
+        needs_disposition_n: 0,
+        needs_disposition: [],
+        ready_to_fold: [],
+        stalled: true,
+        reason: 'No lesson folded into the playbook in 5 days while 36 arrived',
+      },
+      survived_test_unbound: {
+        n: 1,
+        gap: true,
+        tests: [{
+          test_id: 82,
+          variant_label: 'day0_open_chase_large_surprise_gap_v1',
+          lesson_id: 358,
+          age_hours: 66,
+          age_days: 3,
+        }],
+      },
+    };
+    const view = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const gap = view.host.querySelector('[data-fold-gap]');
+    expect(gap?.textContent).toBe('No lesson folded into the playbook in 5 days while 36 arrived');
+    const recorded = view.host.querySelector('[data-recorded-closes]');
+    expect(recorded?.textContent).toBe('1 close recorded');
+    expect(view.host.querySelector('[data-survived-unbound]')).toBeNull();
+    expect(view.host.textContent).not.toContain('Survived, not yet bound');
+    view.unmount();
+
+    payload.watchdog = {
+      ...payload.watchdog,
+      survived_test_unbound: {
+        n: 1,
+        gap: true,
+        tests: [{
+          test_id: 90,
+          variant_label: 'still_open_v1',
+          lesson_id: 400,
+          age_hours: 48,
+          age_days: 2,
+        }],
+      },
+    };
+    payload.lessons = [
+      ...(payload.lessons ?? []),
+      {
+        id: 400,
+        cycle_id: 1,
+        test_id: 90,
+        thesis_id: EARNINGS,
+        lesson_type: 'positive_result',
+        summary: 'Still open',
+        market_regime: null,
+        incorporated: false,
+        created_at: AT,
+      },
+    ];
+    const shown = await mount(createElement(BookPanel, { desk: payload, nowIso: AT }));
+    const unbound = shown.host.querySelector('[data-survived-unbound]');
+    expect(unbound?.textContent).toContain('Survived, not yet bound');
+    expect(unbound?.querySelector('[data-unbound-test="90"]')?.textContent).toBe(
+      'Test 90, still_open_v1, lesson 400, 2 days ago',
+    );
+    expect(unbound?.textContent).not.toMatch(/\$/);
+    expect(shown.host.querySelector('[data-unbound-test="82"]')).toBeNull();
+    shown.unmount();
   });
 });

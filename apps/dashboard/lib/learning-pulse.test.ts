@@ -26,6 +26,7 @@ function lesson(id: number, extra: Partial<LessonRow> = {}): LessonRow {
     summary: extra.summary ?? `lesson ${id}`,
     market_regime: null,
     incorporated: extra.incorporated ?? false,
+    seed_kept_at: extra.seed_kept_at ?? null,
     created_at: extra.created_at ?? AT,
   };
 }
@@ -287,6 +288,8 @@ describe('assembleLearningPulse', () => {
     expect(pulse).toEqual({
       to_review: 1,
       lessons_open: 2,
+      recorded_lessons: 0,
+      kept_seeds: 0,
       lessons_incorporated: 1,
       beliefs_in_force: 3,
       open_books: 4,
@@ -317,7 +320,35 @@ describe('assembleLearningPulse', () => {
       })],
     });
     expect(pulse.lessons_open).toBe(2);
+    expect(pulse.recorded_lessons).toBe(1);
+    expect(pulse.kept_seeds).toBe(0);
     expect(pulse.lessons_incorporated).toBe(1);
+  });
+
+  test('a recorded close and a kept seed are not open playbook candidates', () => {
+    const base = desk();
+    const pulse = assembleLearningPulse({
+      ...base,
+      lessons: [
+        ...(base.lessons ?? []),
+        lesson(343, { lesson_type: 'trade_close_lesson', summary: 'IREN closed-trade lesson' }),
+        lesson(358, { lesson_type: 'positive_result', summary: 'Test 82 survived', seed_kept_at: '2026-12-14T16:57:56.152Z' }),
+      ],
+      beliefs: [...(base.beliefs ?? []), belief({
+        id: 'b-iren',
+        kind: 'trade_close_lesson',
+        research_lesson_id: '343',
+        prior_confidence: 23,
+        new_confidence: 23,
+        pnl_sign: 1,
+        rules: [],
+      })],
+    });
+    expect(pulse.lessons_open).toBe(2);
+    expect(pulse.recorded_lessons).toBe(1);
+    expect(pulse.kept_seeds).toBe(1);
+    expect(formatLearningPulse(pulse)).toContain('2 open / 1 in playbook · 1 close recorded');
+    expect(formatLearningPulse(pulse)).not.toContain('3 open');
   });
 
   test('an earnings print that already has a belief is not an open lesson', () => {
@@ -558,6 +589,8 @@ describe('assembleLearningPulse', () => {
     expect(pulse).toEqual({
       to_review: 0,
       lessons_open: 0,
+      recorded_lessons: 0,
+      kept_seeds: 0,
       lessons_incorporated: 0,
       beliefs_in_force: 0,
       open_books: 0,

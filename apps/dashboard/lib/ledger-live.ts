@@ -145,6 +145,8 @@ async function loadBeliefRows(auth: DeskRestAuth): Promise<JsonObjectRow[]> {
 
 const LESSONS_ORDER = 'order=created_at.desc,id.desc';
 const LESSONS_QUERY =
+  `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,seed_kept_at,created_at&${LESSONS_ORDER}`;
+const LESSONS_QUERY_BEFORE_SEED =
   `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,episode_id,retired_at,created_at&${LESSONS_ORDER}`;
 const LESSONS_QUERY_BEFORE_EPISODE =
   `research_lessons?select=id,cycle_id,test_id,thesis_id,lesson_type,summary,market_regime,incorporated,retired_at,created_at&${LESSONS_ORDER}`;
@@ -162,9 +164,19 @@ async function loadResearchLessons(auth: DeskRestAuth): Promise<JsonObjectRow[]>
     const message = error instanceof Error ? error.message : '';
     if (!message.includes('failed: 400')) throw error;
     console.error(JSON.stringify({
-      event: 'ledger_lessons_episode_id_absent',
+      event: 'ledger_lessons_seed_kept_absent',
       error: message,
     }));
+    try {
+      return await restRows(LESSONS_QUERY_BEFORE_SEED, auth);
+    } catch (seedError) {
+      const seedMessage = seedError instanceof Error ? seedError.message : '';
+      if (!seedMessage.includes('failed: 400')) throw seedError;
+      console.error(JSON.stringify({
+        event: 'ledger_lessons_episode_id_absent',
+        error: seedMessage,
+      }));
+    }
     try {
       return await restRows(LESSONS_QUERY_BEFORE_EPISODE, auth);
     } catch (retry) {
