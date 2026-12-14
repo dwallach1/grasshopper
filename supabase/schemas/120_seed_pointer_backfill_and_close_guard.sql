@@ -10,11 +10,13 @@
 -- A pointer that is already set still raises already_kept. Grants stay
 -- execute for quantanamo_worker and service_role only.
 --
--- steward_close_lesson raises refusal:input when research_lesson_id is
--- absent and lesson_summary, lesson_type, or cycle_id is missing or blank.
--- That call used to insert belief_updates and skip research_lessons.
--- Run 1789 (missed_swing_autopsy, 2026-12-11 00:27 UTC) did that 11 times.
--- A call that names research_lesson_id still links that existing lesson.
+-- steward_close_lesson links research_lesson_id when the caller names one.
+-- Otherwise a trade_close_lesson tries private.match_trade_close_lesson and
+-- links that lesson when one is found. Only when there is still no lesson,
+-- and lesson_summary, lesson_type, or cycle_id is missing, blank, or not a
+-- digit, it raises refusal:input before dry_run and before any insert.
+-- Run 1789 (missed_swing_autopsy, 2026-12-11 00:27 UTC) wrote 11 beliefs
+-- that way, with no match and no lesson fields.
 -- Grants stay execute for quantanamo_worker, oddsborne_worker, bandit_worker,
 -- and service_role.
 --
@@ -340,18 +342,6 @@ begin
   if nullif(p->>'research_lesson_id', '') is not null and v_lesson_summary is not null then
     raise exception 'refusal:input: pass research_lesson_id or lesson_summary, not both' using errcode = 'P0001';
   end if;
-  -- A close with no research_lesson_id has to write the lesson in this call.
-  -- Blank lesson_summary, lesson_type, or cycle_id used to insert the belief
-  -- anyway (run 1789 did that 11 times). Refuse before any insert.
-  if nullif(p->>'research_lesson_id', '') is null
-     and (
-       v_lesson_summary is null
-       or v_lesson_type is null
-       or coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'
-     ) then
-    raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'
-      using errcode = 'P0001';
-  end if;
   if nullif(p->>'research_lesson_id', '') is not null then
     if p->>'research_lesson_id' !~ '^[0-9]+$' then
       raise exception 'refusal:input: research_lesson_id must be the lesson id' using errcode = 'P0001';
@@ -367,7 +357,21 @@ begin
       raise exception 'refusal:input: research lesson % is on thesis %, not %', v_lesson, v_lesson_thesis, v_thesis
         using errcode = 'P0001';
     end if;
-  elsif v_lesson_summary is not null then
+  elsif v_kind = 'trade_close_lesson' then
+    v_lesson := private.match_trade_close_lesson(v_thesis, now(), v_symbol, null);
+  end if;
+  -- Run 1789 wrote the belief with no lesson. Refuse only when nothing was
+  -- linked and this call also lacks the fields that would write one.
+  if v_lesson is null
+     and (
+       v_lesson_summary is null
+       or v_lesson_type is null
+       or coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'
+     ) then
+    raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'
+      using errcode = 'P0001';
+  end if;
+  if v_lesson is null and v_lesson_summary is not null then
     if length(v_lesson_summary) < 20 then
       raise exception 'refusal:input: lesson_summary (what the close taught, >= 20 chars) is required' using errcode = 'P0001';
     end if;
@@ -421,7 +425,7 @@ begin
   if v_dry then
     return jsonb_build_object('dry_run', true,
                               'would_write', case
-                                when v_lesson_summary is not null then 'belief_updates,research_lessons'
+                                when v_lesson is null and v_lesson_summary is not null then 'belief_updates,research_lessons'
                                 else 'belief_updates'
                               end,
                               'steward', v_steward,
@@ -434,7 +438,7 @@ begin
                               'symbol', v_symbol,
                               'lineage_role', v_lineage_role);
   end if;
-  if v_lesson_summary is not null then
+  if v_lesson is null and v_lesson_summary is not null then
     insert into public.research_lessons (
       cycle_id, thesis_id, lesson_type, summary, lineage_role, incorporated, created_at
     ) values (
@@ -463,7 +467,7 @@ end;
 $$;
 
 comment on function public.steward_close_lesson(jsonb) is
-  'Close lesson for a steward lot. Moves confidence from the ledger. Without research_lesson_id, lesson_summary, lesson_type, and cycle_id are required, and this call writes that research lesson with the belief. A missing or blank one of those three is refused, so the call cannot write a belief with no research lesson. research_lesson_id names a lesson that already exists. lineage_role on a new research lesson is violation, confirmation, refinement, or rule_cost. Omit it only when the lesson cites no older lesson. The text fills a clear phrase. A citation with no role is refused. A blank role already stored is unclassified, not a break. dry_run writes nothing. A losing close cannot raise confidence.';
+  'Close lesson for a steward lot. Moves confidence from the ledger. research_lesson_id names a lesson that already exists. A trade_close_lesson with no research_lesson_id links the one lesson private.match_trade_close_lesson finds. When that is still no lesson, lesson_summary, lesson_type, and cycle_id are required and this call writes that research lesson with the belief. A missing, blank, or non-digit one of those three is refused before dry_run and before any insert, so the call cannot write a belief with no research lesson. lineage_role on a new research lesson is violation, confirmation, refinement, or rule_cost. Omit it only when the lesson cites no older lesson. The text fills a clear phrase. A citation with no role is refused. A blank role already stored is unclassified, not a break. dry_run writes nothing. A losing close cannot raise confidence.';
 
 revoke all on function public.steward_close_lesson(jsonb) from public, anon, authenticated;
 grant execute on function public.steward_close_lesson(jsonb) to quantanamo_worker, oddsborne_worker, bandit_worker, service_role;

@@ -73,22 +73,29 @@ describe('seed pointer backfill and close guard', () => {
     }
   });
 
-  test('steward_close_lesson refuses a belief when the lesson fields are blank', () => {
+  test('steward_close_lesson matches a lesson before it refuses a close with no lesson', () => {
     const fn = sql.slice(
       sql.indexOf('create or replace function public.steward_close_lesson'),
       sql.indexOf('comment on function public.steward_close_lesson'),
     );
+    const named = fn.indexOf("if nullif(p->>'research_lesson_id', '') is not null then");
+    const match = fn.indexOf("elsif v_kind = 'trade_close_lesson' then\n    v_lesson := private.match_trade_close_lesson(v_thesis, now(), v_symbol, null);");
     const guard = fn.indexOf("raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'");
+    const dry = fn.indexOf('if v_dry then');
     const belief = fn.indexOf('insert into public.belief_updates');
     const lesson = fn.indexOf('insert into public.research_lessons');
-    expect(guard).toBeGreaterThan(0);
+    expect(named).toBeGreaterThan(0);
+    expect(match).toBeGreaterThan(named);
+    expect(guard).toBeGreaterThan(match);
+    expect(dry).toBeGreaterThan(guard);
     expect(belief).toBeGreaterThan(guard);
     expect(lesson).toBeGreaterThan(guard);
-    expect(fn).toContain('v_lesson_summary is null');
-    expect(fn).toContain('v_lesson_type is null');
-    expect(fn).toContain("coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'");
-    expect(fn).toContain("nullif(p->>'research_lesson_id', '') is null");
-    expect(fn).not.toContain('match_trade_close_lesson');
+    const guardBlock = fn.slice(fn.lastIndexOf('if v_lesson is null', guard), guard);
+    expect(guardBlock).toContain('v_lesson is null');
+    expect(guardBlock).toContain('v_lesson_summary is null');
+    expect(guardBlock).toContain('v_lesson_type is null');
+    expect(guardBlock).toContain("coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'");
+    expect(fn).toContain('if v_lesson is null and v_lesson_summary is not null then');
     expect(sql).toContain('revoke all on function public.steward_close_lesson(jsonb) from public, anon, authenticated;');
     expect(sql).toContain('grant execute on function public.steward_close_lesson(jsonb) to quantanamo_worker, oddsborne_worker, bandit_worker, service_role;');
   });
