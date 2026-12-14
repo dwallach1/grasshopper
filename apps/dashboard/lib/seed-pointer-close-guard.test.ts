@@ -73,29 +73,37 @@ describe('seed pointer backfill and close guard', () => {
     }
   });
 
-  test('steward_close_lesson matches a lesson before it refuses a close with no lesson', () => {
+  test('a lesson summary writes a new lesson, and the match runs only when that summary is absent', () => {
     const fn = sql.slice(
       sql.indexOf('create or replace function public.steward_close_lesson'),
       sql.indexOf('comment on function public.steward_close_lesson'),
     );
     const named = fn.indexOf("if nullif(p->>'research_lesson_id', '') is not null then");
+    const summary = fn.indexOf('elsif v_lesson_summary is not null then');
+    const summaryGuard = fn.indexOf("raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'");
     const match = fn.indexOf("elsif v_kind = 'trade_close_lesson' then\n    v_lesson := private.match_trade_close_lesson(v_thesis, now(), v_symbol, null);");
-    const guard = fn.indexOf("raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'");
+    const noLesson = fn.indexOf('if v_lesson is null and v_lesson_summary is null then');
+    const noLessonGuard = fn.indexOf("raise exception 'refusal:input: lesson_summary, lesson_type, and cycle_id are required'", noLesson);
     const dry = fn.indexOf('if v_dry then');
     const belief = fn.indexOf('insert into public.belief_updates');
-    const lesson = fn.indexOf('insert into public.research_lessons');
+    const lesson = fn.indexOf('if v_lesson_summary is not null then\n    insert into public.research_lessons');
     expect(named).toBeGreaterThan(0);
-    expect(match).toBeGreaterThan(named);
-    expect(guard).toBeGreaterThan(match);
-    expect(dry).toBeGreaterThan(guard);
-    expect(belief).toBeGreaterThan(guard);
-    expect(lesson).toBeGreaterThan(guard);
-    const guardBlock = fn.slice(fn.lastIndexOf('if v_lesson is null', guard), guard);
-    expect(guardBlock).toContain('v_lesson is null');
-    expect(guardBlock).toContain('v_lesson_summary is null');
-    expect(guardBlock).toContain('v_lesson_type is null');
-    expect(guardBlock).toContain("coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'");
-    expect(fn).toContain('if v_lesson is null and v_lesson_summary is not null then');
+    expect(summary).toBeGreaterThan(named);
+    expect(summaryGuard).toBeGreaterThan(summary);
+    expect(summaryGuard).toBeLessThan(match);
+    const summaryBlock = fn.slice(summary, match);
+    expect(summaryBlock).toContain('v_lesson_type is null');
+    expect(summaryBlock).toContain("coalesce(p->>'cycle_id', '') !~ '^[0-9]+$'");
+    expect(match).toBeGreaterThan(summary);
+    expect(noLesson).toBeGreaterThan(match);
+    expect(noLessonGuard).toBeGreaterThan(noLesson);
+    expect(dry).toBeGreaterThan(noLessonGuard);
+    expect(belief).toBeGreaterThan(noLessonGuard);
+    expect(lesson).toBeGreaterThan(noLessonGuard);
+    const noLessonBlock = fn.slice(noLesson, noLessonGuard);
+    expect(noLessonBlock).toContain('v_lesson is null and v_lesson_summary is null');
+    expect(noLessonBlock).not.toContain('v_lesson_type is null');
+    expect(fn).toContain("when v_lesson_summary is not null then 'belief_updates,research_lessons'");
     expect(sql).toContain('revoke all on function public.steward_close_lesson(jsonb) from public, anon, authenticated;');
     expect(sql).toContain('grant execute on function public.steward_close_lesson(jsonb) to quantanamo_worker, oddsborne_worker, bandit_worker, service_role;');
   });
