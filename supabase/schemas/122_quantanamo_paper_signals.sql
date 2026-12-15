@@ -36,6 +36,21 @@ revoke all on table public.quantanamo_paper_signals
   from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker;
 grant select, insert on table public.quantanamo_paper_signals to quantanamo_worker, service_role;
 
+-- quantanamo_worker does not bypass RLS. The functions are security invoker,
+-- so the worker needs these two policies or every insert and read fails.
+-- No update or delete policy. No policy for any other role.
+drop policy if exists quantanamo_worker_select on public.quantanamo_paper_signals;
+create policy quantanamo_worker_select on public.quantanamo_paper_signals
+  for select to quantanamo_worker using (true);
+drop policy if exists quantanamo_worker_insert on public.quantanamo_paper_signals;
+create policy quantanamo_worker_insert on public.quantanamo_paper_signals
+  for insert to quantanamo_worker with check (true);
+
+revoke all on sequence public.quantanamo_paper_signals_id_seq
+  from public, anon, authenticated, desk_public_reader, oddsborne_worker, bandit_worker;
+grant usage, select on sequence public.quantanamo_paper_signals_id_seq
+  to quantanamo_worker, service_role;
+
 create or replace function public.steward_record_paper_signal(p jsonb)
 returns jsonb
 language plpgsql

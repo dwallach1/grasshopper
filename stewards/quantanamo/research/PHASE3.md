@@ -64,6 +64,6 @@ python3 stewards/quantanamo/forward_track.py report
 
 `--execute` calls `steward_record_paper_signal`. Without it, the command prints the SQL and appends `forward_journal.jsonl`, which is gitignored. A second write of the same day, rule, symbol, and action changes nothing.
 
-The ledger table is `public.quantanamo_paper_signals` (`20261215140000_quantanamo_paper_signals.sql`, mirrored as `supabase/schemas/122_quantanamo_paper_signals.sql`). It is not applied in this change. Grants are `quantanamo_worker` and `service_role` only. `desk_public_reader`, `oddsborne_worker`, and `bandit_worker` are revoked. The steward RPC allowlist adds the two function names on `quantanamo_worker` only.
+The ledger table is `public.quantanamo_paper_signals` (`20261215140000_quantanamo_paper_signals.sql`, mirrored as `supabase/schemas/122_quantanamo_paper_signals.sql`). It is not applied in this change. Grants are `quantanamo_worker` and `service_role` only. `desk_public_reader`, `oddsborne_worker`, and `bandit_worker` are revoked. The worker does not bypass row level security, and both functions are security invoker, so the table has `quantanamo_worker_select` (`using (true)`) and `quantanamo_worker_insert` (`with check (true)`). There is no update or delete policy, and no policy for any other role. The identity sequence is granted to the same two roles so an insert can allocate an id. The steward RPC allowlist adds the two function names on `quantanamo_worker` only.
 
 Those forward rows are the untouched holdout for the three nominees.

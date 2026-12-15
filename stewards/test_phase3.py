@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from datetime import date
@@ -144,6 +145,7 @@ class PaperTracker(unittest.TestCase):
         self.assertEqual(sql, schema)
         self.assertIn("security invoker", sql)
         self.assertIn("set search_path = ''", sql)
+        self.assert_worker_can_read_and_insert(sql)
         for role in ("desk_public_reader", "oddsborne_worker", "bandit_worker"):
             self.assertIn(role, sql)
             for line in sql.splitlines():
@@ -155,6 +157,36 @@ class PaperTracker(unittest.TestCase):
         self.assertIn("steward_record_paper_signal", qnt)
         self.assertIn("steward_paper_signals", qnt)
         self.assertNotIn("steward_record_paper_signal", allow.split("oddsborne_worker", 1)[1])
+
+    def assert_worker_can_read_and_insert(self, sql: str) -> None:
+        """quantanamo_worker does not bypass RLS, and the functions are security invoker."""
+        policies = re.findall(r"create policy\b[\s\S]*?;", sql, flags=re.IGNORECASE)
+        names = []
+        for policy in policies:
+            flat = " ".join(policy.split()).lower()
+            match = re.search(r"create policy (\w+)", flat)
+            self.assertIsNotNone(match)
+            assert match is not None
+            names.append(match.group(1))
+            self.assertNotRegex(flat, r"\bfor (update|delete|all)\b")
+            self.assertNotRegex(
+                flat,
+                r"\bto (public|anon|authenticated|desk_public_reader|oddsborne_worker|bandit_worker|service_role)\b",
+            )
+        self.assertEqual(sorted(names), ["quantanamo_worker_insert", "quantanamo_worker_select"])
+        flat_sql = " ".join(sql.split()).lower()
+        self.assertIn(
+            "create policy quantanamo_worker_select on public.quantanamo_paper_signals for select to quantanamo_worker using (true)",
+            flat_sql,
+        )
+        self.assertIn(
+            "create policy quantanamo_worker_insert on public.quantanamo_paper_signals for insert to quantanamo_worker with check (true)",
+            flat_sql,
+        )
+        self.assertIn(
+            "grant usage, select on sequence public.quantanamo_paper_signals_id_seq to quantanamo_worker, service_role",
+            flat_sql,
+        )
 
 
 if __name__ == "__main__":
