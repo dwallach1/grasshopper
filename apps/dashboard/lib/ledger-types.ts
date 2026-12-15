@@ -665,6 +665,8 @@ export type DeskPayload = {
   benchmarks?: import('./desk-curve').BenchmarkClose[];
   /** Phase-3 paper buys and sells. Empty until that table is readable. Not a live order. */
   paper_signals?: PaperSignalRow[];
+  /** Stored orrery series. Each block is null with missing_reason when the table is absent. */
+  orrery?: import('@quantanamo/contracts/orrery').OrreryBundle;
   /** Open lessons and the test each one waits on. Empty until `v_open_lesson_tests` is readable. */
   lesson_waits?: import('./lesson-waits').LessonWait[];
   /** Shadow candidates and their running tally. Empty until `v_shadow_candidates` is readable. */
