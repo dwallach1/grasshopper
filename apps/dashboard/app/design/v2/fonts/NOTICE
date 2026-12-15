@@ -1,0 +1,15 @@
+Geist Sans and Geist Mono
+Copyright (c) Vercel, Inc.
+Licensed under the SIL Open Font License 1.1.
+https://github.com/vercel/geist-font
+Latin variable subsets packaged by Fontsource.
+
+Instrument Serif
+Copyright (c) Instrument
+Licensed under the SIL Open Font License 1.1.
+https://github.com/Instrument/instrument-serif
+Latin 400 subset packaged by Fontsource.
+
+The 7×7 Island status marks are drawn as a cell matrix in the shell.
+They follow the Geist Pixel grid from the UX bible; the pixel font file
+is not shipped, so the marks do not depend on a missing face.

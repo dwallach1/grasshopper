@@ -33,8 +33,9 @@
 
 .focus {
   position: absolute;
-  width: 16px;
-  border-radius: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
   box-shadow: 0 0 0 2px var(--wl-focus);
   pointer-events: none;
 }
@@ -65,10 +66,13 @@
   cursor: default;
 }
 
+.label[data-focus='true'] {
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--wl-focus);
+}
+
 .label[data-focus='true'] .symbol {
   color: var(--wl-text-1);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .symbol {

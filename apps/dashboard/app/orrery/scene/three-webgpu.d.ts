@@ -10,6 +10,8 @@ declare module 'three/webgpu' {
     });
     init(): Promise<void>;
     render(scene: Scene, camera: Camera): void;
+    compute(computeNodes: unknown, dispatchSize?: number | number[]): Promise<void> | undefined;
+    computeAsync(computeNodes: unknown, dispatchSize?: number | number[]): Promise<void>;
     setPixelRatio(value: number): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;
     dispose(): void;
