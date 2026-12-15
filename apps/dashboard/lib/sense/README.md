@@ -44,6 +44,24 @@ Depth follows the in-force drawdown-scaling rule (dead band 10%, floor 40%):
 
 The pad root is 110 Hz (the boot sub). Three equal-power partials are aimed at −18 LUFS. A soft limiter (threshold −12 dB, knee 6, ratio 12) catches peaks. More than 12 oscillators are not started: 3 pad partials, 1 noise voice, and the rest lots. A fill borrows 2 of the lot slots for its carrier and modulator.
 
+## WATERLINE cues (v2, §9)
+
+Five cues. The desk still boots silent. `playOpen`, `playFillTick`, `playLine`, `playNear`, and `playTideBed` return without starting a node unless sound is on, a gesture has run, and the context is running.
+
+| Cue | Call | Sound | Haptic |
+|---|---|---|---|
+| open | `playOpen()` | sine 220 Hz → 2 kHz, low-pass, 600 ms, −24 dB. Skipped under reduced motion | none |
+| fill | `playFillTick(side)` | `fillCue` pitch, 80 ms bell. Buy rises a just fifth, sell falls a just fourth | light tick on a direct tap only |
+| line | `playLine()` | two-note rising fifth, 180 ms, −24 dB | none |
+| near | `playNear(symbol)` | `lockOnCue` pulse, once per symbol per page | none |
+| breach | `playBreach(id)` | minor second, never repeats an id | heavy on a direct tap of the Island |
+
+`playNear` remembers the symbol even when the desk is muted, so turning sound on later does not replay a crossing that already happened. A blank symbol is ignored.
+
+The Tide bed is `playTideBed(drawdownFraction)` — `harmonyFromDrawdown` at −24 dB, under the ticks. Pass `drawdownFractionFromPct` when the source field is `book_daily.drawdown_pct` (percent points, not a fraction). A null or out-of-range drawdown stops the bed. It does not invent a chord.
+
+`waterlineHaptic` never vibrates unless the call is the operator's own tap. Open, line, and near do not buzz.
+
 ## Palette
 
 All of these are oscillators, noise buffers, or an exponential impulse. There are no audio files.
