@@ -1,0 +1,28 @@
+{
+  "spec_id": "S1.0",
+  "frozen_at": "2026-12-15T02:45:00+00:00",
+  "git_commit_of_code": "3c3b87554ea77b98f37c32af4d3f0fc84b880ca6",
+  "universe": "Not a sleeve. A gate on R1, I1, P1, and the phase-3 live bundle (6-of-6 year-ago beats, skip a run-up of 5% or more, 7% line, ratchet at +8/+12/+20, red open after a positive year-ago change).",
+  "excluded": ["PLTR"],
+  "signal_definition": "Sector momentum is adjclose(t-5)/adjclose(t-68)-1 on the sector ETF from sic_to_sector.json. The gate passes when that ETF's rank is in the top 6 of the ETFs that exist that day (top 5 when fewer than 11 exist). One pre-registered parameter. No grid.",
+  "entry": "The underlying sleeve's entry. The gate does not change the fill.",
+  "exit": "The underlying sleeve's exit.",
+  "stops": "The underlying sleeve's stops.",
+  "cost_bp_per_side": {"sp500": 8, "sp400": 15},
+  "datasets": {
+    "dev": "SP500 2010-01-01..2018-12-31",
+    "confirm": "SP400 2019-01-01..2026-12-14",
+    "forward_start": "2026-12-21"
+  },
+  "primary_hypothesis": "Gated mean excess minus ungated mean excess > 0, with a paired bootstrap by week whose 90% interval excludes zero.",
+  "dev_gate": "Proceed only if at least one sleeve with n >= 40 ungated trades has a week-paired 90% bootstrap interval for gated-minus-ungated mean excess that lies entirely above zero. The 1.25/0.75 size tilt is logged and is not eligible.",
+  "pass_criteria": [
+    "the same bootstrap interval on confirmation lies entirely above zero",
+    "the gated sleeve still has median excess >= 0 and mean excess after dropping the two best trades > 0",
+    "gated net mean excess >= 0.0030 after 1x cost is not required, because S1 is a filter; the difference is the hypothesis"
+  ],
+  "arms_allowed": ["top6_gate"],
+  "caps": {"book_lots": 8, "book_new_per_week": 6},
+  "n_tests_in_family": 8,
+  "survivorship": "The gate inherits the sleeve's universe. Sector ETFs are cap-weighted."
+}

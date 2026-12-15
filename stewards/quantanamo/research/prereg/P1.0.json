@@ -1,0 +1,31 @@
+{
+  "spec_id": "P1.0",
+  "frozen_at": "2026-12-15T02:45:00+00:00",
+  "git_commit_of_code": "3c3b87554ea77b98f37c32af4d3f0fc84b880ca6",
+  "universe": "Point-in-time index members with an Item 2.02 8-K. Price >= 10. 20-session median dollar volume >= 25000000. Not PLTR.",
+  "excluded": ["PLTR"],
+  "signal_definition": "Habitual grower: at least 7 of the last 8 year-ago EPS comparisons are positive, using SEC diluted-EPS frames with a 45-day lag after the period end because frames have no filing timestamp. T is the first regular session that can trade the 8-K. Entry is the open of T-9. Skip if the stock is up more than 8% over the prior 10 sessions.",
+  "entry": "open of the session nine trading days before the reaction session",
+  "exit": "close of the last session before the reaction session",
+  "stops": "close <= entry*0.94",
+  "cost_bp_per_side": {"sp500": 8, "sp400": 15},
+  "datasets": {
+    "dev": "SP500 2010-01-01..2018-12-31",
+    "confirm": "SP400 2019-01-01..2026-12-14",
+    "forward_start": "2026-12-21"
+  },
+  "primary_hypothesis": "Net excess versus SPY > 0, and the habitual-grower mean exceeds the non-habitual mean.",
+  "dev_gate": "n >= 40, mean excess versus SPY after 1x cost > 0, median excess >= 0, mean excess after dropping the two best trades > 0, and habitual mean excess > non-habitual mean excess. The non-habitual set is a comparison, not a selectable arm.",
+  "pass_criteria": [
+    "confirmation net mean excess >= 0.0030 after 1x cost and > 0 after 2x cost",
+    "t >= 3 clustered by signal week",
+    "median excess >= 0 and mean excess after dropping the two best trades > 0",
+    "positive in at least 2 of 3 sub-periods 2019-2021, 2022-2023, 2024-2026, and ex-2020 mean excess > 0",
+    "beats same-window SPY and the equal-weight universe",
+    "habitual mean excess > non-habitual mean excess"
+  ],
+  "arms_allowed": ["habitual_grower"],
+  "caps": {"max_new_per_week": 6, "max_concurrent": 2, "book_lots": 8, "book_new_per_week": 6},
+  "n_tests_in_family": 8,
+  "survivorship": "Same membership source. The 45-day frame lag can drop a quarter that was filed early and can accept a late filer's quarter a few days before the 10-Q."
+}
