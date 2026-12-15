@@ -33,7 +33,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: isPublicDesk() ? '#f4ecda' : '#07080a',
+  themeColor: '#07090d',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

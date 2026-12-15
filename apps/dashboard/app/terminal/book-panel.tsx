@@ -82,6 +82,7 @@ import {
 import { waitingBlurb, waitingTestsForThesis, type WaitingTest } from '../../lib/waiting-tests';
 import { CandidateReviewQueue } from './candidate-review';
 import { DeskLiveline } from './desk-liveline';
+import { budgetFill, lineRoom } from '../../lib/desk-meters';
 import { age, pnlClass } from './format';
 import { LessonQueue } from './lesson-queue';
 
@@ -375,8 +376,18 @@ export function BookPanel({
         aria-hidden={open ? true : undefined}
       >
         <h1 className="visually-hidden">Book</h1>
-        <header className="books-mast">
-          <p className="paper-title">Book</p>
+        <p className="paper-title">Book</p>
+        {books.sections.map((section) => (
+          <StewardSection
+            key={section.slug}
+            section={section}
+            shadows={desk.shadows}
+            waitingByThesis={waitingByThesis}
+            onOpenLot={(id) => openReading({ kind: 'lot', id })}
+            onOpenIdea={(id) => openReading({ kind: 'idea', id })}
+          />
+        ))}
+        <div className="books-notes">
           {ontologyLine ? (
             <p className="thesis-lede" data-ontology-freshness={desk.watchdog?.ontology_freshness?.starved || desk.watchdog?.ontology_freshness?.lagging ? 'stale' : 'fresh'}>
               {ontologyLine}
@@ -400,17 +411,7 @@ export function BookPanel({
           <FoldGap compounding={desk.watchdog?.lesson_compounding} />
           <RecordedCloses count={pulse.recorded_lessons} />
           <SurvivedUnbound rows={unboundRows} />
-        </header>
-        {books.sections.map((section) => (
-          <StewardSection
-            key={section.slug}
-            section={section}
-            shadows={desk.shadows}
-            waitingByThesis={waitingByThesis}
-            onOpenLot={(id) => openReading({ kind: 'lot', id })}
-            onOpenIdea={(id) => openReading({ kind: 'idea', id })}
-          />
-        ))}
+        </div>
         {canReview || canIncorporate ? (
           <Fold label="Operator review" className="books-operator">
             {canReview ? (
@@ -518,6 +519,7 @@ function StewardSection({
         {section.forecast ? (
           <p className="books-line" data-forecast="">{section.forecast}</p>
         ) : null}
+        <RiskMeter section={section} />
       </header>
       {(shadows ?? []).filter((row) => row.steward === section.slug).map((row) => {
         const text = shadowTallyLine(row);
@@ -613,6 +615,43 @@ function clipKind(label: string): string {
   return 'belief';
 }
 
+function RiskMeter({ section }: { section: BooksSection }) {
+  const fill = section.risk ? budgetFill(section.risk.open_risk, section.risk.risk_budget) : null;
+  if (fill === null) return null;
+  return (
+    <span className={`books-risk-meter${section.over ? ' is-over' : ''}`} aria-hidden="true">
+      <span style={{ width: `${Math.round(fill * 100)}%` }} />
+    </span>
+  );
+}
+
+function LotLineRoom({ lot }: { lot: BooksLot }) {
+  if (lot.holding.life !== 'live') return null;
+  const room = lineRoom(lot.holding.mark, lot.holding.invalidation?.price ?? null);
+  if (!room) return null;
+  return (
+    <span className={`lot-room is-${room.tone}`} data-line-room={room.tone}>
+      <span className="lot-room-track" aria-hidden="true">
+        <span className="lot-room-fill" style={{ width: `${Math.round(room.room * 100)}%` }} />
+      </span>
+      <span className="lot-room-label">{room.label}</span>
+    </span>
+  );
+}
+
+function priceReference(
+  holding: { unit: BooksLot['holding']['unit']; invalidation: BooksLot['holding']['invalidation'] } | undefined,
+  cost: number | null,
+  unit: BooksLot['holding']['unit'],
+) {
+  const line = holding?.invalidation?.price;
+  if (line != null && line > 0 && Number.isFinite(line) && holding) {
+    return { value: line, label: formatAmount(line, holding.unit) };
+  }
+  if (cost === null) return undefined;
+  return { value: cost, label: formatAmount(cost, unit) };
+}
+
 function ClipChip({ label }: { label: string }) {
   return <span className="books-clip-chip" data-chip={clipKind(label)}>{label}</span>;
 }
@@ -635,6 +674,7 @@ function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }
         <span className={`books-lot-pnl ${pnlClass(pnl.sign)}`}>{pnl.text}</span>
       </span>
       <span className="books-lot-why">{lotLine(lot)}</span>
+      <LotLineRoom lot={lot} />
       {lot.clip_chip ? <ClipChip label={lot.clip_chip} /> : null}
     </button>
   );
@@ -746,7 +786,7 @@ function BooksDetail({
                 unit={ticket.unit}
                 color={ticket.color}
                 showValue={false}
-                referenceLine={ticket.cost === null ? undefined : { value: ticket.cost, label: formatAmount(ticket.cost, ticket.unit) }}
+                referenceLine={priceReference(h, ticket.cost, ticket.unit)}
                 emptyText="not in ledger"
                 className="book-open-line"
               />
