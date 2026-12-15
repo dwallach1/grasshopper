@@ -231,9 +231,16 @@ def populate(caller, api_key: str | None, *, dry_run: bool = False, limit: int |
     if wanted and not api_key:
         return {
             "ok": False,
+            "degraded": True,
+            "degraded_reason": "FINANCIAL_DATASETS_API_KEY not set",
             "wrote": wrote,
             "retry": sorted(wanted),
             "error": "FINANCIAL_DATASETS_API_KEY not set",
+            "note": (
+                "Sector fill degraded: FINANCIAL_DATASETS_API_KEY is not set. "
+                "Names already in the vault were written. The rest were not fetched "
+                "and no sector was guessed."
+            ),
         }
     pending = sorted(wanted)
     credit = None

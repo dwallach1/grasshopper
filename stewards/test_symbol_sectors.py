@@ -107,6 +107,9 @@ class SymbolSectors(unittest.TestCase):
 
         report = mod.populate(caller, None, dry_run=False)
         self.assertFalse(report["ok"])
+        self.assertTrue(report["degraded"])
+        self.assertIn("FINANCIAL_DATASETS_API_KEY is not set", report["note"])
+        self.assertNotIn("NONE", {row["symbol"] for row in report["wrote"]})
         self.assertEqual(report["retry"], ["NONE"])
         self.assertEqual(report["wrote"][0]["symbol"], "FIXT")
         self.assertEqual(report["wrote"][0]["via"], "vault")

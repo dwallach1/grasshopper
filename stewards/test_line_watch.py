@@ -83,6 +83,27 @@ class LineWatch(unittest.TestCase):
         self.assertEqual(opened_later["decision"], "hold")
         self.assertIsNone(opened_later["trigger_bar"])
 
+    def test_five_minute_bar_low_that_recovers_still_triggers(self) -> None:
+        # The 10:10 ET 5-minute bar traded 147.83. The next 5-minute bar was back above the line.
+        dipped = {
+            "symbol": "MRVL", "begins_at": "2026-12-04T15:10:00Z", "low": "147.83",
+            "volume": 1000, "interval": "5minute",
+        }
+        recovered = {
+            "symbol": "MRVL", "begins_at": "2026-12-04T15:15:00Z", "low": "150.20",
+            "volume": 1000, "interval": "5minute",
+        }
+        row = self.judge(
+            bars=[dipped, recovered],
+            last_trade=trade("150.88", "2026-12-04T15:19:00Z"),
+            since="2026-12-04T15:09:00Z",
+        )
+        self.assertEqual(row["decision"], "line_exit")
+        self.assertEqual(row["price_source"], "minute_bar")
+        self.assertEqual(row["trigger_low"], "147.83")
+        self.assertEqual(row["trigger_bar"]["interval"], "5minute")
+        self.assertEqual(row["trigger_at"], "2026-12-04T15:10:00Z")
+
     def test_last_trade_below_the_line_triggers(self) -> None:
         row = self.judge(
             bars=[minute("2026-12-04T15:12:00Z", "149.50")],

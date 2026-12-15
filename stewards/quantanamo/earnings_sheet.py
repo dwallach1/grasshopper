@@ -32,8 +32,11 @@ is no_history. quality_drawdown is the screen in the 2026-09-25 playbook rule:
 at least 30% below the high of the last 365 days of regular sessions, on a name
 this calendar already lists. crash_dump_am is lesson 230: an AM print, at least
 25% below that high, and a prior regular session close-to-close of -8% or worse.
-A missing EPS, estimate, or bar stays missing. Nothing here is invented, and
-nothing here places an order.
+A missing EPS, estimate, or bar stays missing. Each row also carries a shadow
+score (beat rate, distance from the high, a run-up skip, liquidity, an
+implied-versus-realized history, and the market regime). That score does not
+change the order. A missing input stays missing. Nothing here is invented,
+and nothing here places an order.
 """
 from __future__ import annotations
 
@@ -43,6 +46,11 @@ import json
 import os
 import re
 import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import rank_score
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -71,7 +79,8 @@ PLAIN = (
     "at least 30% below the high of the regular sessions in the 365 days before the "
     "prior session. crash_dump_am means an AM print, at least 25% below that high, "
     "and a prior regular session close-to-close of -8% or worse. A missing EPS, "
-    "estimate, or bar stays missing."
+    "estimate, or bar stays missing. shadow_score is a measurement on the same "
+    "row and does not change this order. A missing shadow input stays missing."
 )
 
 
@@ -375,7 +384,10 @@ def _one_bar(row: dict, symbol: str) -> dict | None:
             return None
     high = row.get("high_price") if row.get("high_price") is not None else row.get("high")
     close = row.get("close_price") if row.get("close_price") is not None else row.get("close")
-    return {"day": day, "high": _decimal(high), "close": _decimal(close)}
+    vol = None
+    if volume is not None and str(volume).strip() != "":
+        vol = _decimal(volume)
+    return {"day": day, "high": _decimal(high), "close": _decimal(close), "volume": vol}
 
 
 def _historical_rows(payload, symbol: str) -> list | None:
@@ -613,9 +625,30 @@ def _flag_name(n: int) -> str:
     return "beat_history_6of6" if n == BEATS_N else f"beat_history_{n}of{n}"
 
 
+def _market_bars(doc: dict) -> dict | None:
+    raw = doc.get("market_bars")
+    if raw is None:
+        return None
+    if isinstance(raw, dict) and raw and isinstance(next(iter(raw)), date):
+        return raw
+    return daily_bars(raw, "SPY")
+
+
+def _implied_rows(doc: dict, symbol: str):
+    raw = doc.get("implied_history")
+    if not isinstance(raw, dict):
+        return None
+    rows = raw.get(symbol)
+    return rows if isinstance(rows, list) else None
+
+
 def rank_events(events: list[dict], doc: dict, *, beats_n: int, known: set[str] | None) -> dict:
-    """One row per calendar name except PLTR. Sort puts a verified 6/6 beat history first."""
+    """One row per calendar name except PLTR. Sort puts a verified 6/6 beat history first.
+
+    shadow is a measurement on the row. It is not part of the sort.
+    """
     session_days = _sessions_filter(doc)
+    market = _market_bars(doc)
     excluded = []
     skipped = []
     rows = []
@@ -687,6 +720,17 @@ def rank_events(events: list[dict], doc: dict, *, beats_n: int, known: set[str] 
             "_sort_beats": -1 if window["beats"] is None else window["beats"],
             "_flag_name": flag_name,
         })
+        rows[-1]["shadow"] = rank_score.shadow_for(
+            symbol=symbol,
+            report_date=event["report_date"],
+            beats=window["beats"],
+            compared=window["compared"],
+            off_52w=off,
+            prior_rth=move,
+            bars=bars,
+            market_bars=market,
+            implied_rows=_implied_rows(doc, symbol),
+        )
     rows.sort(key=lambda row: (
         0 if row["flags"]["beat_history_6of6"] else 1,
         0 if row["label"] != "no_history" else 1,
@@ -740,11 +784,15 @@ def _name_line(row: dict) -> str:
     missing = ",".join(row["missing"]) if row["missing"] else "none"
     off = "missing" if row["off_52w"] is None else row["off_52w"]
     prior = "missing" if row["prior_rth"] is None else row["prior_rth"]
+    shadow = row.get("shadow") if isinstance(row.get("shadow"), dict) else {}
+    shadow_score = "missing" if shadow.get("score") is None else shadow["score"]
+    shadow_flags = ",".join(shadow.get("flags") or []) or "none"
     return (
         f"{row['symbol']} print_session={row['print_session']} {timing} "
         f"entry_session={entry} beats={beats} "
         f"off_52w={off} prior_rth={prior} in_symbols={in_symbols} "
-        f"flags={flags} label={row['label']} missing={missing}"
+        f"flags={flags} label={row['label']} missing={missing} "
+        f"shadow_score={shadow_score} shadow_flags={shadow_flags}"
     )
 
 
@@ -1055,10 +1103,23 @@ def fill_sectors_after_sheet(populate=None) -> dict:
         else:
             report = populate()
         if not isinstance(report, dict):
-            return {"ok": False, "error": "sector fill did not return a report"}
+            return {"ok": False, "error": "sector fill did not return a report", "sheet_written": True}
+        report = dict(report)
+        report["sheet_written"] = True
+        if report.get("error") == "FINANCIAL_DATASETS_API_KEY not set":
+            report["degraded"] = True
+            report["note"] = (
+                "Sector fill skipped because FINANCIAL_DATASETS_API_KEY is not set. "
+                "The earnings sheet was still written. Names left unfilled stay gaps. "
+                "No sector was guessed."
+            )
         return report
     except Exception as exc:
-        return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+        return {
+            "ok": False,
+            "sheet_written": True,
+            "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+        }
 
 
 if __name__ == "__main__":

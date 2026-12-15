@@ -1,0 +1,457 @@
+{
+  "source": "robinhood get_earnings_results",
+  "fetched_on": "2026-12-15",
+  "note": "Reported and upcoming quarters as returned. actual null means not yet reported. The replay skips those.",
+  "symbols": {
+    "AAPL": [
+      {
+        "date": "2025-05-01",
+        "timing": "pm",
+        "actual": "1.650000",
+        "estimate": "1.630000"
+      },
+      {
+        "date": "2025-07-31",
+        "timing": "pm",
+        "actual": "1.570000",
+        "estimate": "1.420000"
+      },
+      {
+        "date": "2025-10-30",
+        "timing": "pm",
+        "actual": "1.850000",
+        "estimate": "1.750000"
+      },
+      {
+        "date": "2026-01-29",
+        "timing": "pm",
+        "actual": "2.840000",
+        "estimate": "2.660000"
+      },
+      {
+        "date": "2026-04-30",
+        "timing": "pm",
+        "actual": "2.010000",
+        "estimate": "1.940000"
+      },
+      {
+        "date": "2026-07-30",
+        "timing": "pm",
+        "actual": "2.020000",
+        "estimate": "1.890000"
+      },
+      {
+        "date": "2026-11-02",
+        "timing": "pm",
+        "actual": "2.100000",
+        "estimate": "1.980000"
+      },
+      {
+        "date": "2027-01-28",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "2.920000"
+      }
+    ],
+    "MSFT": [
+      {
+        "date": "2025-04-30",
+        "timing": "pm",
+        "actual": "3.460000",
+        "estimate": "3.220000"
+      },
+      {
+        "date": "2025-07-30",
+        "timing": "pm",
+        "actual": "3.650000",
+        "estimate": "3.370000"
+      },
+      {
+        "date": "2025-10-29",
+        "timing": "pm",
+        "actual": "4.130000",
+        "estimate": "3.660000"
+      },
+      {
+        "date": "2026-01-28",
+        "timing": "pm",
+        "actual": "4.140000",
+        "estimate": "3.860000"
+      },
+      {
+        "date": "2026-04-29",
+        "timing": "pm",
+        "actual": "4.270000",
+        "estimate": "4.070000"
+      },
+      {
+        "date": "2026-07-29",
+        "timing": "pm",
+        "actual": "4.740000",
+        "estimate": "4.230000"
+      },
+      {
+        "date": "2026-10-28",
+        "timing": "pm",
+        "actual": "4.890000",
+        "estimate": "4.720000"
+      },
+      {
+        "date": "2027-01-27",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "4.850000"
+      }
+    ],
+    "AMZN": [
+      {
+        "date": "2025-05-01",
+        "timing": "pm",
+        "actual": "1.590000",
+        "estimate": "1.360000"
+      },
+      {
+        "date": "2025-07-31",
+        "timing": "pm",
+        "actual": "1.680000",
+        "estimate": "1.330000"
+      },
+      {
+        "date": "2025-10-30",
+        "timing": "pm",
+        "actual": "1.950000",
+        "estimate": "1.570000"
+      },
+      {
+        "date": "2026-02-05",
+        "timing": "pm",
+        "actual": "1.950000",
+        "estimate": "1.970000"
+      },
+      {
+        "date": "2026-04-29",
+        "timing": "pm",
+        "actual": "2.780000",
+        "estimate": "1.640000"
+      },
+      {
+        "date": "2026-07-30",
+        "timing": "pm",
+        "actual": "5.750000",
+        "estimate": "1.820000"
+      },
+      {
+        "date": "2026-10-29",
+        "timing": "pm",
+        "actual": "1.890000",
+        "estimate": "1.970000"
+      },
+      {
+        "date": "2027-02-04",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "2.410000"
+      }
+    ],
+    "GOOGL": [
+      {
+        "date": "2025-04-24",
+        "timing": "pm",
+        "actual": "2.810000",
+        "estimate": "2.020000"
+      },
+      {
+        "date": "2025-07-23",
+        "timing": "pm",
+        "actual": "2.310000",
+        "estimate": "2.160000"
+      },
+      {
+        "date": "2025-10-29",
+        "timing": "pm",
+        "actual": "2.870000",
+        "estimate": "2.270000"
+      },
+      {
+        "date": "2026-02-04",
+        "timing": "pm",
+        "actual": "2.820000",
+        "estimate": "2.610000"
+      },
+      {
+        "date": "2026-04-29",
+        "timing": "pm",
+        "actual": "5.110000",
+        "estimate": "2.660000"
+      },
+      {
+        "date": "2026-07-22",
+        "timing": "pm",
+        "actual": "9.110000",
+        "estimate": "2.870000"
+      },
+      {
+        "date": "2026-10-28",
+        "timing": "pm",
+        "actual": "2.120000",
+        "estimate": "2.990000"
+      },
+      {
+        "date": "2027-02-03",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "3.170000"
+      }
+    ],
+    "JPM": [
+      {
+        "date": "2025-04-11",
+        "timing": "am",
+        "actual": "5.070000",
+        "estimate": "4.610000"
+      },
+      {
+        "date": "2025-07-15",
+        "timing": "am",
+        "actual": "4.960000",
+        "estimate": "4.490000"
+      },
+      {
+        "date": "2025-10-14",
+        "timing": "am",
+        "actual": "5.070000",
+        "estimate": "4.860000"
+      },
+      {
+        "date": "2026-01-13",
+        "timing": "am",
+        "actual": "5.230000",
+        "estimate": "4.920000"
+      },
+      {
+        "date": "2026-04-14",
+        "timing": "am",
+        "actual": "5.940000",
+        "estimate": "5.490000"
+      },
+      {
+        "date": "2026-07-14",
+        "timing": "am",
+        "actual": "6.140000",
+        "estimate": "5.590000"
+      },
+      {
+        "date": "2026-10-13",
+        "timing": "am",
+        "actual": "5.750000",
+        "estimate": "5.940000"
+      },
+      {
+        "date": "2027-01-14",
+        "timing": "am",
+        "actual": null,
+        "estimate": "5.770000"
+      }
+    ],
+    "COST": [
+      {
+        "date": "2025-05-29",
+        "timing": "pm",
+        "actual": "4.280000",
+        "estimate": "4.230000"
+      },
+      {
+        "date": "2025-09-25",
+        "timing": "pm",
+        "actual": "5.870000",
+        "estimate": "5.810000"
+      },
+      {
+        "date": "2025-12-11",
+        "timing": "pm",
+        "actual": "4.340000",
+        "estimate": "4.270000"
+      },
+      {
+        "date": "2026-03-05",
+        "timing": "pm",
+        "actual": "4.580000",
+        "estimate": "4.550000"
+      },
+      {
+        "date": "2026-05-28",
+        "timing": "pm",
+        "actual": "4.930000",
+        "estimate": "4.920000"
+      },
+      {
+        "date": "2026-09-24",
+        "timing": "pm",
+        "actual": "6.750000",
+        "estimate": "6.520000"
+      },
+      {
+        "date": "2026-12-10",
+        "timing": "pm",
+        "actual": "5.660000",
+        "estimate": "4.930000"
+      },
+      {
+        "date": "2027-03-04",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "5.120000"
+      }
+    ],
+    "HD": [
+      {
+        "date": "2025-05-20",
+        "timing": "am",
+        "actual": "3.560000",
+        "estimate": "3.590000"
+      },
+      {
+        "date": "2025-08-19",
+        "timing": "am",
+        "actual": "4.680000",
+        "estimate": "4.700000"
+      },
+      {
+        "date": "2025-11-18",
+        "timing": "am",
+        "actual": "3.740000",
+        "estimate": "3.830000"
+      },
+      {
+        "date": "2026-02-24",
+        "timing": "am",
+        "actual": "2.720000",
+        "estimate": "2.520000"
+      },
+      {
+        "date": "2026-05-19",
+        "timing": "am",
+        "actual": "3.430000",
+        "estimate": "3.410000"
+      },
+      {
+        "date": "2026-08-18",
+        "timing": "am",
+        "actual": "4.920000",
+        "estimate": "4.730000"
+      },
+      {
+        "date": "2026-11-17",
+        "timing": "am",
+        "actual": "3.860000",
+        "estimate": "3.870000"
+      },
+      {
+        "date": "2027-02-23",
+        "timing": "am",
+        "actual": null,
+        "estimate": "2.810000"
+      }
+    ],
+    "WMT": [
+      {
+        "date": "2025-05-15",
+        "timing": "am",
+        "actual": "0.610000",
+        "estimate": "0.580000"
+      },
+      {
+        "date": "2025-08-21",
+        "timing": "am",
+        "actual": "0.680000",
+        "estimate": "0.740000"
+      },
+      {
+        "date": "2025-11-20",
+        "timing": "am",
+        "actual": "0.620000",
+        "estimate": "0.600000"
+      },
+      {
+        "date": "2026-02-19",
+        "timing": "am",
+        "actual": "0.740000",
+        "estimate": "0.730000"
+      },
+      {
+        "date": "2026-05-21",
+        "timing": "am",
+        "actual": "0.660000",
+        "estimate": "0.660000"
+      },
+      {
+        "date": "2026-08-20",
+        "timing": "am",
+        "actual": "0.810000",
+        "estimate": "0.740000"
+      },
+      {
+        "date": "2026-11-19",
+        "timing": "am",
+        "actual": "0.650000",
+        "estimate": "0.640000"
+      },
+      {
+        "date": "2027-02-18",
+        "timing": "am",
+        "actual": null,
+        "estimate": "0.790000"
+      }
+    ],
+    "NFLX": [
+      {
+        "date": "2025-04-17",
+        "timing": "pm",
+        "actual": "0.661000",
+        "estimate": "0.572000"
+      },
+      {
+        "date": "2025-07-17",
+        "timing": "pm",
+        "actual": "0.719000",
+        "estimate": "0.706000"
+      },
+      {
+        "date": "2025-10-21",
+        "timing": "pm",
+        "actual": "0.587000",
+        "estimate": "0.694000"
+      },
+      {
+        "date": "2026-01-20",
+        "timing": "pm",
+        "actual": "0.560000",
+        "estimate": "0.550000"
+      },
+      {
+        "date": "2026-04-16",
+        "timing": "pm",
+        "actual": "0.700000",
+        "estimate": "0.760000"
+      },
+      {
+        "date": "2026-07-16",
+        "timing": "pm",
+        "actual": "0.800000",
+        "estimate": "0.790000"
+      },
+      {
+        "date": "2026-10-20",
+        "timing": "pm",
+        "actual": "0.870000",
+        "estimate": "0.820000"
+      },
+      {
+        "date": "2027-01-21",
+        "timing": "pm",
+        "actual": null,
+        "estimate": "0.680000"
+      }
+    ]
+  }
+}

@@ -191,7 +191,9 @@ class StewardScripts(unittest.TestCase):
                        "financialdatasets_prices_day", "financialdatasets_prices_snapshot",
                        "no_price_reason", "NO_PRICE_GRACE", "QUANTANAMO_PASS_MARKS", "def sweep_quietly"):
             self.assertIn(needle, qnt, needle)
-        self.assertNotIn("interpolat", qnt.split('"""', 2)[2].lower(), "pass_marks must not interpolate prices")
+        # Reading the provider's filled-in flag is a refusal, not a manufactured price.
+        kept = [line.lower() for line in qnt.split('"""', 2)[2].splitlines() if "interpolated" not in line.lower()]
+        self.assertNotIn("interpolat", "\n".join(kept), "pass_marks must not interpolate prices")
         self.assertIn('call(STEWARD, "steward_pending_decision_marks", {"steward": STEWARD', qnt)
         sync = (HERE / "sync_box.sh").read_text()
         doctor = (HERE / "doctor.sh").read_text()
@@ -293,12 +295,46 @@ class StewardScripts(unittest.TestCase):
         with mock.patch.object(mod, "load_daily", return_value={"none": "no bar"}), \
              mock.patch.object(mod, "load_snapshot", return_value=snap):
             late = mod.price_pass(row, "k", horizon + mod.NO_PRICE_GRACE + timedelta(minutes=1))
-        self.assertEqual(late["action"], "mark")
-        self.assertEqual(late["source"], "financialdatasets_prices_snapshot")
-        marked = mod.record_args("d1", late)
+        self.assertEqual(late["action"], "retry")
+        self.assertNotIn("price", late)
+        self.assertIn("live snapshot", late["why"])
+        official = {
+            "data": {"results": [{
+                "symbol": "AAA",
+                "quote": {"last_trade_price": "4", "previous_close": "9"},
+                "close": {"symbol": "AAA", "date": "2026-10-12", "price": "12.5",
+                          "interpolated": False, "source": "sip-list-exchange-close"},
+            }]},
+        }
+        chosen = mod.choose_horizon_mark(
+            horizon=horizon, now=later, ticker="AAA", quote=official,
+            intraday_bars=[{"interval": "5minute", "time": "2026-10-12T19:55:00Z", "close": "4"}],
+        )
+        self.assertEqual(chosen["action"], "mark")
+        self.assertEqual(chosen["price"], Decimal("12.5"))
+        self.assertEqual(chosen["source"], "robinhood_sip_list_exchange_close")
+        marked = mod.record_args("d1", chosen)
         self.assertEqual(marked["kind"], "horizon")
         self.assertEqual(marked["steward"], "quantanamo")
+        self.assertEqual(marked["price"], "12.5")
         self.assertNotIn("no_price_reason", marked)
+        stale_close = {
+            "data": {"results": [{
+                "symbol": "AAA",
+                "close": {"date": "2026-10-09", "price": "9", "source": "sip-list-exchange-close"},
+            }]},
+        }
+        withheld = mod.choose_horizon_mark(
+            horizon=horizon, now=later, ticker="AAA", quote=stale_close,
+            intraday_bars=[{"interval": "5minute", "begins_at": "2026-10-12T19:55:00Z", "close": "4", "volume": 10}],
+        )
+        self.assertEqual(withheld["action"], "retry")
+        self.assertNotIn("price", withheld)
+        filled = mod.select_daily_mark([
+            {"ticker": "AAA", "time": "2026-10-12", "close": "4", "volume": 10, "interpolated": True},
+            {"ticker": "AAA", "interval": "5minute", "begins_at": "2026-10-12T19:55:00Z", "close": "3", "volume": 10},
+        ], horizon, later, "AAA")
+        self.assertNotIn("price", filled)
         with mock.patch.dict(os.environ, {"QUANTANAMO_PASS_MARKS": "0"}):
             self.assertEqual(mod.sweep_quietly(), {"skipped": "QUANTANAMO_PASS_MARKS=0"})
         with mock.patch.dict(os.environ, {"QUANTANAMO_PASS_MARKS": "1"}), \

@@ -52,6 +52,8 @@ describe('symbol sector fill', () => {
       return { ok: true, symbol: args.symbol, theme_id: 'sector_utilities' };
     }, null);
     expect(report.ok).toBe(false);
+    expect(report.degraded).toBe(true);
+    expect(report.note).toContain('FINANCIAL_DATASETS_API_KEY is not set');
     expect(report.retry).toEqual(['NONE']);
     expect(report.error).toBe('FINANCIAL_DATASETS_API_KEY not set');
     expect(upserts).toEqual([{

@@ -24,15 +24,17 @@ horizon passed, no mark yet):
      time field is only the session date; observed_at is that session's close (16:00
      America/New_York, 13:00 on an early close in the NYSE calendar below). A zero-volume
      bar is not a trade. The open is never the mark. A pre-horizon close is not carried forward.
-  2. A horizon mark is insert-once, so a live GET /prices/snapshot quote is used only after
-     the daily source has affirmatively returned no traded close and the horizon is older
-     than NO_PRICE_GRACE (18h). The snapshot's own timestamp must be at or after the horizon
-     and not in the future (the database refuses anything else).
+  2. A horizon mark is the official close of that session, or a later real daily close.
+     A Robinhood quote counts only when close.date is the horizon session, close.source is
+     sip-list-exchange-close, and the close is not a filled-in bar. A last trade, a previous
+     close, a live snapshot, and a 5-minute bar are not that close. The sweep retries instead
+     of writing one. A live snapshot is still read after NO_PRICE_GRACE so a ticker the
+     provider does not list can be flagged; a snapshot that has a price is withheld.
   3. public.steward_record_decision_mark writes it (kind=horizon). The database recomputes
      horizon_at and the resolver scores the pass: one share, USD.
   4. If both sources affirmatively have no price and the horizon is past the grace window,
-     no_price_reason flags the pass unscoreable. A network error, a missing key, or an HTTP
-     5xx/429 is never a reason: the pass is retried next run.
+     no_price_reason flags the pass unscoreable. A network error, a missing key, an HTTP
+     5xx/429, or a price that is not an official close is never a reason: the pass is retried.
 """
 from __future__ import annotations
 
@@ -53,6 +55,11 @@ REGULAR_CLOSE = time(16, 0)
 EARLY_CLOSE = time(13, 0)
 FUTURE_SKEW = timedelta(minutes=2)  # decision_marks_guard allows observed_at up to now + 2 minutes
 NO_PRICE_GRACE = timedelta(hours=18)  # EOD bars publish after the close; do not lock a later quote first
+OFFICIAL_CLOSE_SOURCE = "sip-list-exchange-close"
+INTRADAY_INTERVALS = frozenset({
+    "5minute", "10minute", "15minute", "30minute", "minute", "1minute",
+    "hour", "4hour", "15second", "30second",
+})
 TIMEOUT = 20
 PAGE_CAP = 5
 DEFAULT_SECRETS_FILE = "/home/box/sand-data/box-secrets.json"
@@ -186,24 +193,64 @@ def _status_error(name: str, status: int, text: str) -> None:
         raise SourceError(f"{name} HTTP {status}: {text[:200]}")
 
 
+def horizon_session_day(horizon: datetime) -> date | None:
+    """The NYSE session whose close is this horizon, once that close has happened."""
+    local = horizon.astimezone(ET).date()
+    close = session_close_at(local)
+    if close is None or horizon + FUTURE_SKEW < close:
+        return None
+    return local
+
+
 def _bar_day(bar: dict) -> date | None:
-    raw = str(bar.get("time") or "")[:10]
+    raw = str(bar.get("time") or bar.get("begins_at") or bar.get("date") or "")[:10]
     try:
         return date.fromisoformat(raw)
     except ValueError:
         return None
 
 
-def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str | None = None) -> dict:
+def _filled_in(bar: dict) -> bool:
+    """True when the provider says this bar was synthesized. It is not a print."""
+    flag = bar.get("interpolated")
+    return flag is True or str(flag or "").lower() == "true"
+
+
+def _intraday_bar(bar: dict) -> bool:
+    """A 5-minute bar (and any other intraday bar) is not a session close."""
+    interval = str(bar.get("interval") or "").lower().replace("_", "").replace(" ", "")
+    if interval in INTRADAY_INTERVALS:
+        return True
+    raw = str(bar.get("begins_at") or bar.get("time") or "")
+    if len(raw) <= 10:
+        return False
+    clock = raw[11:19]
+    if clock in ("", "00:00:00"):
+        return False
+    if interval in {"day", "1d", "daily"}:
+        return False
+    return True
+
+
+def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str | None = None,
+                     source: str = "financialdatasets_prices_day") -> dict:
     """Earliest real daily close at or after the horizon. Zero-volume bars are not trades."""
     found = []
     skipped_zero = 0
+    skipped_filled = 0
+    skipped_intraday = 0
     want = ticker.upper() if ticker else None
     for bar in bars:
         if not isinstance(bar, dict):
             continue
-        bar_ticker = str(bar.get("ticker") or "").upper()
+        bar_ticker = str(bar.get("ticker") or bar.get("symbol") or "").upper()
         if want and bar_ticker and bar_ticker != want:
+            continue
+        if _intraday_bar(bar):
+            skipped_intraday += 1
+            continue
+        if _filled_in(bar):
+            skipped_filled += 1
             continue
         day = _bar_day(bar)
         if day is None:
@@ -217,6 +264,8 @@ def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str 
             continue
         px = bar.get("close")
         if px is None:
+            px = bar.get("close_price")
+        if px is None:
             continue
         price = Decimal(str(px))
         if price <= 0:
@@ -224,15 +273,15 @@ def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str 
         found.append({
             "price": price,
             "observed_at": observed,
-            "source": "financialdatasets_prices_day",
+            "source": source,
             "meta": {
                 "bar": "day",
                 "bar_date": day.isoformat(),
                 "field": "close",
                 "volume": None if vol is None else str(vol),
                 "session_close": iso_z(observed),
-                "provider": "financialdatasets.ai",
-                "endpoint": "/prices",
+                "provider": "financialdatasets.ai" if source.startswith("financialdatasets") else "robinhood",
+                "endpoint": "/prices" if source.startswith("financialdatasets") else "get_equity_historicals",
                 "interval": "day",
                 "writer": "pass_marks",
                 "method": "close of the first daily bar whose NYSE session close is at or after the horizon",
@@ -240,10 +289,114 @@ def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str 
         })
     if found:
         return min(found, key=lambda g: g["observed_at"])
-    reason = "financial datasets returned no traded daily close at or after the horizon"
+    reason = "no traded daily close at or after the horizon"
     if skipped_zero:
         reason += f" ({skipped_zero} zero-volume bar(s) skipped)"
+    if skipped_filled:
+        reason += f" ({skipped_filled} filled-in bar(s) skipped)"
+    if skipped_intraday:
+        reason += f" ({skipped_intraday} intraday bar(s) skipped)"
     return {"none": reason}
+
+
+def _close_records(payload) -> list[dict]:
+    """Robinhood results[].close, or one bare close object. A quote without close is ignored."""
+    if not isinstance(payload, dict):
+        return []
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    found = []
+    results = data.get("results")
+    if isinstance(results, list):
+        for item in results:
+            if isinstance(item, dict) and isinstance(item.get("close"), dict):
+                found.append(item)
+        return found
+    if isinstance(data.get("close"), dict):
+        return [data]
+    return []
+
+
+def official_quote_mark(payload, horizon: datetime, now: datetime, ticker: str | None = None) -> dict:
+    """The exchange close, only when close.date is the horizon session.
+
+    last_trade_price, previous_close, and a close from another session are not the mark.
+    """
+    day = horizon_session_day(horizon)
+    if day is None:
+        return {"none": "the horizon session has not closed", "retry": True}
+    want = ticker.upper() if ticker else None
+    records = _close_records(payload)
+    if not records:
+        return {"none": "quote has no close object", "retry": True}
+    saw_other = False
+    for item in records:
+        close = item["close"]
+        named = str(item.get("symbol") or close.get("symbol") or "").upper()
+        if want and named and named != want:
+            saw_other = True
+            continue
+        if _filled_in(close):
+            return {"none": "official close is marked filled-in", "retry": True}
+        source = str(close.get("source") or "")
+        if source != OFFICIAL_CLOSE_SOURCE:
+            return {"none": "quote close source is not sip-list-exchange-close", "retry": True}
+        close_day = str(close.get("date") or "")[:10]
+        if close_day != day.isoformat():
+            return {
+                "none": f"quote close date {close_day or 'missing'} is not the horizon session {day.isoformat()}",
+                "retry": True,
+            }
+        px = close.get("price")
+        if px is None:
+            return {"none": "official close has no price", "retry": True}
+        try:
+            price = Decimal(str(px))
+        except Exception:
+            return {"none": "official close price is not a number", "retry": True}
+        if price <= 0:
+            return {"none": "official close price is not positive", "retry": True}
+        observed = session_close_at(day)
+        if observed is None or observed < horizon or observed > now + FUTURE_SKEW:
+            return {"none": "official close is not observable at the horizon", "retry": True}
+        return {
+            "price": price,
+            "observed_at": observed,
+            "source": "robinhood_sip_list_exchange_close",
+            "meta": {
+                "field": "close.price",
+                "close_date": close_day,
+                "close_source": source,
+                "session_close": iso_z(observed),
+                "provider": "robinhood",
+                "writer": "pass_marks",
+                "method": "quote close whose date is the horizon session and whose source is sip-list-exchange-close",
+            },
+        }
+    if saw_other:
+        return {"none": "quote close is for a different symbol", "retry": True}
+    return {"none": "quote has no close for the ticker", "retry": True}
+
+
+def choose_horizon_mark(*, horizon: datetime, now: datetime, ticker: str | None = None,
+                        daily_bars=None, quote=None, intraday_bars=None,
+                        daily_source: str = "financialdatasets_prices_day") -> dict:
+    """One horizon mark, or a retry. Intraday bars never become the mark."""
+    notes = []
+    if intraday_bars:
+        notes.append("intraday bars are not an official close")
+    if daily_bars:
+        daily = select_daily_mark(daily_bars, horizon, now, ticker, source=daily_source)
+        if "price" in daily:
+            return {"action": "mark", **daily}
+        notes.append(daily.get("none") or "no daily close")
+    if quote is not None:
+        got = official_quote_mark(quote, horizon, now, ticker)
+        if "price" in got:
+            return {"action": "mark", **got}
+        notes.append(got.get("none") or "no official quote close")
+    if not notes:
+        notes.append("no official close was supplied")
+    return {"action": "retry", "why": "; ".join(notes)}
 
 
 def _prices_of(body) -> list:
@@ -355,7 +508,7 @@ def ticker_for_pass(row: dict) -> str | None:
 
 
 def price_pass(p: dict, api_key: str | None, now: datetime) -> dict:
-    """Daily close when it is published; snapshot only after the grace; retry on transport errors."""
+    """Daily close when it is published. A live snapshot is not written; the pass is retried."""
     ticker = ticker_for_pass(p)
     horizon = parse_ts(p.get("horizon_at"))
     if ticker is None or horizon is None:
@@ -379,9 +532,15 @@ def price_pass(p: dict, api_key: str | None, now: datetime) -> dict:
         return {"action": "retry", "errors": [f"financialdatasets snapshot: {e}"],
                 "empty": {"financialdatasets_prices_day": daily["none"]}}
     if "price" in snap:
-        snap["meta"] = {**snap["meta"], "daily": daily["none"],
-                        "lag_seconds_after_horizon": int((snap["observed_at"] - horizon).total_seconds())}
-        return {"action": "mark", **snap}
+        # Insert-once. A live quote is not the exchange close, so it is not written.
+        return {
+            "action": "retry",
+            "why": "official exchange close is not published; a live snapshot is not a horizon mark",
+            "empty": {
+                "financialdatasets_prices_day": daily["none"],
+                "financialdatasets_prices_snapshot": "withheld live quote",
+            },
+        }
     if snap.get("retry"):
         return {"action": "retry", "empty": {"financialdatasets_prices_day": daily["none"],
                                               "financialdatasets_prices_snapshot": snap["none"]}}
@@ -451,11 +610,41 @@ def sweep_quietly() -> dict:
         return {"error": f"{type(e).__name__}: {str(e)[:300]}"}
 
 
+def select_payload(doc: dict) -> dict:
+    """Decide a horizon mark from a saved quote and bars. Does not write the ledger."""
+    if not isinstance(doc, dict):
+        raise ValueError("payload must be an object")
+    horizon = parse_ts(doc.get("horizon_at"))
+    now = parse_ts(doc.get("now"))
+    if horizon is None or now is None:
+        raise ValueError("horizon_at and now are required")
+    ticker = str(doc.get("ticker") or doc.get("symbol") or "").strip().upper() or None
+    daily_source = str(doc.get("daily_source") or "financialdatasets_prices_day")
+    got = choose_horizon_mark(
+        horizon=horizon,
+        now=now,
+        ticker=ticker,
+        daily_bars=doc.get("daily_bars"),
+        quote=doc.get("quote"),
+        intraday_bars=doc.get("intraday_bars"),
+        daily_source=daily_source,
+    )
+    if got.get("action") == "mark":
+        got = {**got, "price": str(got["price"]), "observed_at": iso_z(got["observed_at"])}
+    return got
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="pass_marks.py", description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch prices and print; no ledger write")
     ap.add_argument("--limit", type=int, default=50)
+    ap.add_argument("--select", metavar="PAYLOAD", help="print the horizon mark for a saved quote and bars; no ledger write")
     a = ap.parse_args(argv)
+    if a.select:
+        doc = json.loads(Path(a.select).read_text())
+        out = select_payload(doc)
+        print(jdump(out))
+        return 0 if out.get("action") in ("mark", "retry") else 1
     require_runtime(("requests",))
     out = sweep(dry_run=a.dry_run, limit=a.limit)
     print(jdump(out))

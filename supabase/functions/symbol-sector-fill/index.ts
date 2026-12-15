@@ -96,6 +96,8 @@ function summary(report: {
   skip?: string;
   unfetched?: string[];
   error?: string;
+  degraded?: boolean;
+  degraded_reason?: string;
 }): Record<string, unknown> {
   return {
     event: 'symbol_sector_fill',
@@ -106,6 +108,7 @@ function summary(report: {
     ...(report.skip ? { skip: report.skip } : {}),
     ...(report.unfetched ? { unfetched: report.unfetched.length } : {}),
     ...(report.error ? { error: report.error } : {}),
+    ...(report.degraded ? { degraded: true, degraded_reason: report.degraded_reason } : {}),
   };
 }
 

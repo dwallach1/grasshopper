@@ -64,6 +64,9 @@ export type FillReport = {
   skip_reason?: string;
   unfetched?: string[];
   error?: string;
+  degraded?: boolean;
+  degraded_reason?: string;
+  note?: string;
 };
 
 type FetchImpl = (input: string, init: RequestInit) => Promise<Response>;
@@ -206,11 +209,14 @@ export async function fillSymbolSectors(
   if (wanted.size > 0 && !apiKey) {
     return {
       ok: false,
+      degraded: true,
+      degraded_reason: 'FINANCIAL_DATASETS_API_KEY not set',
       wrote: wrote.length,
       no_sector: skipped,
       retry: [...wanted].sort(),
       rows: wrote,
       error: 'FINANCIAL_DATASETS_API_KEY not set',
+      note: 'Sector fill degraded: FINANCIAL_DATASETS_API_KEY is not set. Names already in the vault were written. The rest were not fetched and no sector was guessed.',
     };
   }
 
