@@ -30,7 +30,7 @@ import {
 } from '../../../lib/orrery';
 import type { BooksStewardSlug } from '../../../lib/steward-books';
 
-import type { SceneLabel } from './labels';
+import { placeLabelBoxes, type SceneLabel } from './labels';
 import { PALETTE, hueColor } from './palette';
 import { Grade, Studio } from './grade';
 import { StarRig } from './stars';
@@ -515,15 +515,42 @@ function projectLabels(
   height: number,
   scratch: Vector3,
 ) {
+  const boxes = [];
+  const anchors = new Map<string, { x: number; y: number; show: boolean }>();
   for (const label of state.labels) {
     const node = state.labelRefs.current.get(label.id);
     if (!node) continue;
     scratch.set(label.x, label.y, label.z);
     scratch.project(camera);
-    const visible = scratch.z < 1 && state.view !== 'compare';
-    node.style.opacity = visible ? '1' : '0';
-    node.style.left = `${(scratch.x * 0.5 + 0.5) * width}px`;
-    node.style.top = `${(-scratch.y * 0.5 + 0.5) * height}px`;
+    const show = scratch.z < 1 && state.view !== 'compare';
+    const x = (scratch.x * 0.5 + 0.5) * width;
+    const y = (-scratch.y * 0.5 + 0.5) * height;
+    anchors.set(label.id, { x, y, show });
+    boxes.push({
+      id: label.id,
+      anchorX: x,
+      anchorY: y,
+      width: Math.max(node.offsetWidth, 36),
+      height: Math.max(node.offsetHeight, 14),
+      priority: label.priority,
+    });
+  }
+  const placed = placeLabelBoxes(boxes);
+  for (const spot of placed) {
+    const node = state.labelRefs.current.get(spot.id);
+    const anchor = anchors.get(spot.id);
+    if (!node || !anchor) continue;
+    const show = spot.visible && anchor.show;
+    node.style.opacity = show ? '1' : '0';
+    node.style.left = `${spot.x}px`;
+    node.style.top = `${spot.y}px`;
+    const leader = node.querySelector('.orrery-leader');
+    if (!(leader instanceof HTMLElement)) continue;
+    const dx = anchor.x - (spot.x + node.offsetWidth / 2);
+    const dy = anchor.y - (spot.y + node.offsetHeight / 2);
+    const length = Math.hypot(dx, dy);
+    leader.style.width = `${length}px`;
+    leader.style.transform = `rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg)`;
   }
 }
 

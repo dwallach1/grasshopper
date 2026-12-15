@@ -9,6 +9,7 @@ loadRootEnvLocal();
 const publicExport = isPublicDesk() && process.env.DESK_PUBLIC_EXPORT === '1';
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   transpilePackages: [
     'three',

@@ -7,7 +7,7 @@
   color: #e8ecf4;
   overflow: hidden;
   touch-action: none;
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-family: "Geist", "Geist Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 .orrery-scene canvas {
@@ -24,18 +24,29 @@
 
 .orrery-label {
   position: absolute;
-  transform: translate(-50%, -140%);
+  transform: none;
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: rgba(232, 236, 244, 0.82);
-  font: 11px/1.2 "IBM Plex Mono", ui-monospace, monospace;
-  letter-spacing: 0.16em;
+  color: rgba(232, 236, 244, 0.88);
+  font: 500 11px/1.2 "Geist Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   pointer-events: auto;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.orrery-leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 1px;
+  background: rgba(232, 236, 244, 0.38);
+  transform-origin: 0 50%;
+  pointer-events: none;
 }
 
 .orrery-label.is-missing {

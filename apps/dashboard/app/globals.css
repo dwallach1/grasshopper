@@ -8135,3 +8135,13 @@ html.is-public-desk body {
 .mind-sky i.is-up { background: var(--green); box-shadow: 0 0 10px var(--green); }
 .mind-sky i.is-down { background: var(--down); box-shadow: 0 0 10px var(--down); }
 .mind-sky span { position: absolute; left: 12px; bottom: 10px; color: var(--text-3); font-size: 12px; }
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}

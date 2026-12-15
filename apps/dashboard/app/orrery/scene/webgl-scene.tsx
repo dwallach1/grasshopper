@@ -87,6 +87,7 @@ export function WebGLSky(props: WebProps) {
               if (!label.id.startsWith('system:')) props.onSelect(label.id);
             }}
           >
+            <span className="orrery-leader" aria-hidden="true" />
             {label.text}
           </button>
         ))}
