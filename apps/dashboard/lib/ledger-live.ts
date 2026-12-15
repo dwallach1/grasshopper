@@ -1,4 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
+import { mapBenchmarkCloses } from './desk-curve';
 import { listClosedClipFeedback, mapClipDispositions, mapOwedClosedClips } from './closed-clip-feedback';
 import {
   slimPublicTests,
@@ -300,7 +301,7 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restRows('ontology_management_actions?select=id,actor_id,entity_type,entity_key,action,created_at&order=created_at.desc,id.desc&limit=100', auth),
   ]);
 
-  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
+  const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips, benchmarks, paperSignals] = await Promise.all([
     loadPredictionMarketsRest(auth),
     loadMemeCoinsRest(auth),
     loadTeamRest(auth),
@@ -311,6 +312,8 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     restOptional(SHADOWS_QUERY, auth),
     restOptional(CLIP_DISPOSITIONS_QUERY, auth),
     restOptional(OWED_CLOSED_CLIPS_QUERY, auth),
+    restOptional(BENCHMARK_QUERY, auth),
+    restOptional(PAPER_SIGNALS_QUERY, auth),
   ]);
   return assembleDeskFromRestBag({
     theses, symbols, beliefs, evidence, scores, relations, runs, cloudRuns, cloudTasks,
@@ -320,6 +323,8 @@ export async function loadDeskFromRest(auth: DeskRestAuth): Promise<DeskPayload>
     ontologySymbols, candidates, actions, prediction, meme, team, scorecard, watchdog, earnings,     lessonWaits, shadows,
     clipDispositions,
     owedClosedClips,
+    benchmarks,
+    paperSignals,
   });
 }
 
@@ -346,6 +351,12 @@ export const SHADOWS_QUERY =
   'v_shadow_candidates?select=candidate_key,lesson_id,test_id,thesis_id,steward,kind,checked,flagged,n,mean_delta_pct,lcb_delta_pct,clips_to_decide,promotable&order=lesson_id.asc';
 
 /** Columns the Book line reads. Optional: before migration 20261019220000 this select 400s and the desk stays up. */
+export const BENCHMARK_QUERY =
+  'benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.asc&limit=4000';
+
+export const PAPER_SIGNALS_QUERY =
+  'quantanamo_paper_signals?select=session_date,rule_id,symbol,action,paper_price&order=session_date.asc&limit=500';
+
 export const EARNINGS_QUERY =
   'equity_implied_moves?select=lot_id,symbol,report_date,report_timing,reported,straddle_price,underlying_price,expiry_date,expiry_gap_days,expiry_loose,realized_open_gap,realized_close_to_close,realized_implied_ratio,line_jumped,score_missing_reason&order=symbol.asc';
 
@@ -401,6 +412,8 @@ export type RestDeskBag = {
   scorecard?: StewardScorecardPayload;
   watchdog?: LedgerWatchdog;
   earnings?: JsonObjectRow[];
+  benchmarks?: JsonObjectRow[];
+  paperSignals?: JsonObjectRow[];
   lessonWaits?: JsonObjectRow[];
   clipDispositions?: JsonObjectRow[];
   owedClosedClips?: JsonObjectRow[];
@@ -454,7 +467,10 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
   | 'shadows'
   | 'clipDispositions'
   | 'owedClosedClips'
->>): DeskPayload {
+>> & {
+  benchmarks?: JsonObjectRow[];
+  paperSignals?: JsonObjectRow[];
+}): DeskPayload {
   const mappedArtifacts = mapBacktestArtifacts(bag.artifacts ?? []);
   const mappedCycles = mapCycles(bag.cycles ?? []);
   const mappedTests = withMeasuredTests(
@@ -465,7 +481,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
   const publishedIds = new Set(mappedTests.map((row) => row.id));
   const mappedScenarios = mapScenarios(bag.scenarios ?? []).filter((row) => publishedIds.has(row.test_id));
   const testCounts = strategyTestCounts(mappedTests);
-  return withScorecard(assembleDesk('postgrest', decorateDesk(bag.theses, bag.symbols, {
+  const published = withScorecard(assembleDesk('postgrest', decorateDesk(bag.theses, bag.symbols, {
     beliefs: mapBeliefs(bag.beliefs),
     evidence: [],
     scores: [],
@@ -511,6 +527,32 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
     clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
     owed_closed_clips: mapOwedClosedClips(bag.owedClosedClips ?? []),
   }, bag.prediction, bag.meme, bag.team)), bag.scorecard, bag.watchdog, bag.earnings);
+  return {
+    ...published,
+    benchmarks: mapBenchmarkCloses(bag.benchmarks ?? []),
+    paper_signals: mapPaperSignals(bag.paperSignals ?? []),
+  };
+}
+
+export function mapPaperSignals(rows: readonly JsonObjectRow[]): DeskPayload['paper_signals'] {
+  const out: NonNullable<DeskPayload['paper_signals']> = [];
+  for (const row of rows) {
+    const session = typeof row.session_date === 'string' ? row.session_date.slice(0, 10) : '';
+    const rule = typeof row.rule_id === 'string' ? row.rule_id : '';
+    const symbol = typeof row.symbol === 'string' ? row.symbol : '';
+    const action = row.action;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(session) || !rule || !symbol) continue;
+    if (action !== 'buy' && action !== 'sell' && action !== 'flat') continue;
+    const price = row.paper_price == null || row.paper_price === '' ? null : Number(row.paper_price);
+    out.push({
+      session_date: session,
+      rule_id: rule,
+      symbol,
+      action,
+      paper_price: price !== null && Number.isFinite(price) && price > 0 ? price : null,
+    });
+  }
+  return out;
 }
 
 export function withScorecard(
@@ -537,7 +579,7 @@ export function assembleDeskFromRestBag(bag: RestDeskBag): DeskPayload {
     proposals, fills, insights, predictions, riskControls, themes,
     ontologySymbols, candidates, actions, prediction, meme, team,
   } = bag;
-  return withScorecard(assembleDesk('postgrest', decorateDesk(theses, symbols, {
+  const built = withScorecard(assembleDesk('postgrest', decorateDesk(theses, symbols, {
     beliefs: mapBeliefs(bag.beliefs),
     evidence: mapEvidence(evidence),
     scores: mapScores(scores),
@@ -584,6 +626,11 @@ export function assembleDeskFromRestBag(bag: RestDeskBag): DeskPayload {
     clip_dispositions: mapClipDispositions(bag.clipDispositions ?? []),
     owed_closed_clips: mapOwedClosedClips(bag.owedClosedClips ?? []),
   }, prediction, meme, team)), bag.scorecard, bag.watchdog, bag.earnings);
+  return {
+    ...built,
+    benchmarks: mapBenchmarkCloses(bag.benchmarks ?? []),
+    paper_signals: mapPaperSignals(bag.paperSignals ?? []),
+  };
 }
 
 async function loadTeamRest(auth: DeskRestAuth): Promise<DeskTeamPayload> {

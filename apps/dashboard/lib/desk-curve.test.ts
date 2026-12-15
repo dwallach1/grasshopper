@@ -7,9 +7,11 @@ import {
   heldDays,
   lessonDisposition,
   lineSortKey,
+  mapBenchmarkCloses,
   nearLine,
   pnlAttribution,
   priceTrack,
+  rebaseSpy,
 } from './desk-curve';
 
 describe('drawdown from a real level series', () => {
@@ -75,6 +77,29 @@ describe('attribution and lesson state', () => {
     expect(lessonDisposition({ seed_kept_at: '2026-01-01' })).toBe('kept');
     expect(lessonDisposition({ incorporated: true })).toBe('playbook');
     expect(lessonDisposition({})).toBe('open');
+  });
+});
+
+describe('SPY rebase', () => {
+  test('uses the last official close on or before the book start and skips nothing in between', () => {
+    const start = Date.parse('2026-12-09T15:00:00.000Z') / 1000;
+    const points = rebaseSpy([
+      { symbol: 'SPY', session_date: '2026-12-08', close: 100 },
+      { symbol: 'SPY', session_date: '2026-12-10', close: 110 },
+      { symbol: 'QQQ', session_date: '2026-12-10', close: 50 },
+    ], start);
+    expect(points).toHaveLength(2);
+    expect(points[0]?.value).toBe(0);
+    expect(points[1]?.value).toBeCloseTo(10);
+  });
+
+  test('is empty when every close is after the book start', () => {
+    const start = Date.parse('2020-01-02T15:00:00.000Z') / 1000;
+    expect(rebaseSpy([{ symbol: 'SPY', session_date: '2026-12-08', close: 100 }], start)).toEqual([]);
+  });
+
+  test('map drops a non-positive close', () => {
+    expect(mapBenchmarkCloses([{ symbol: 'SPY', session_date: '2026-12-08', close: 0 }])).toEqual([]);
   });
 });
 

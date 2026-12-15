@@ -55,6 +55,8 @@ const ALLOWED_TABLES = new Set([
   'v_ledger_watchdog', 'v_invalidation_breaches', 'v_open_lots_missing_invalidation', 'v_ledger_integrity',
   // Earnings print beside each open equity lot. Optional until migration 20261019220000.
   'equity_implied_moves', 'v_equity_earnings_scorecard',
+  // Official SPY closes and paper signals. Service role reads them. desk_public_reader is not granted.
+  'benchmark_closes', 'quantanamo_paper_signals',
   // Open lessons and the test each one waits on. Optional until migration 20261020180000.
   'v_open_lesson_tests',
   // Shadow candidates and the earnings sheet label. Optional until migration 20261023180000.
@@ -626,7 +628,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     const pnlLimit = mode === 'public' ? PUBLIC_PNL_LIMIT : PNL_TAIL_LIMIT;
     const pmPnlCols = mode === 'public' ? PM_PNL_PUBLIC_COLS : PM_PNL_COLS;
     const memePnlCols = mode === 'public' ? MEME_PNL_PUBLIC_COLS : MEME_PNL_COLS;
-    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
+    const [required, beliefRows, pmRaw, memeRaw, team, accounts, pmPnl, memePnl, scorecard, watchdog, summaries, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips, benchmarks, paperSignals] = await Promise.all([
       Promise.all(tables.map(async ([key, query]) => [
         key,
         key === 'lessons'
@@ -648,6 +650,8 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       restGet(SHADOWS_QUERY, true),
       restGet(CLIP_DISPOSITIONS_QUERY, true),
       restGet(OWED_CLOSED_CLIPS_QUERY, true),
+      restGet('benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.asc&limit=4000', true),
+      restGet('quantanamo_paper_signals?select=session_date,rule_id,symbol,action,paper_price&order=session_date.asc&limit=500', true),
     ]);
     refuseManySectionFailures(failures);
     const body: Record<string, unknown> = Object.fromEntries(required);
@@ -693,6 +697,8 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     return {
       ...body,
       earnings,
+      benchmarks,
+      paperSignals,
       lesson_waits: lessonWaits,
       shadows,
       clipDispositions,

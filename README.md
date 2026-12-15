@@ -65,6 +65,7 @@ Edit this table when a cadence is added, renamed, or retired. Last-run times on 
 |---|---|---|---|
 | Market scan | `quantanamo-market-scan` | Weekdays hourly **10:59–15:59** | `runs` (`market_scan`), snapshots, theses/evidence, intents when gated |
 | Missed-swing autopsy | `quantanamo-missed-swing-autopsy` | Weekdays **16:15** | `runs` (`missed_swing_autopsy`), lessons / earnings-gap notes. The sheet for the next two sessions is `stewards/quantanamo/earnings_sheet.py` (`plan --sessions 2`, then `rank payload.json --execute`), over the full high-cap calendar. |
+| SPY closes | `quantanamo-spy-closes` | After the cash close | `benchmark_closes` via `python3 stewards/quantanamo/spy_closes.py`. Official Yahoo closes only. Missing sessions stay missing. |
 
 A scan that cannot refresh the Agentic account, or that hits a closed session, fails closed and still records a run.
 

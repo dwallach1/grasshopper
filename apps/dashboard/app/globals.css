@@ -7902,3 +7902,184 @@ html.is-public-desk body {
     min-height: 52px;
   }
 }
+
+/* ——— The field ——— */
+
+.field {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 88px;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 45%, rgba(62, 224, 143, 0.08), transparent 55%),
+    #05070b;
+}
+
+.field-number {
+  text-align: center;
+}
+
+.field-nav {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 8vw, 92px);
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+}
+
+.field-sub {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.field-focus {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.field-focus button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.field-focus button.on {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.field-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: min(68dvh, 720px);
+  border-radius: 28px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #121820 0%, #05070b 68%);
+}
+
+.field-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.field-labels,
+.field-flat {
+  position: absolute;
+  inset: 0;
+}
+
+.field-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-shadow: 0 1px 8px #000;
+  white-space: nowrap;
+}
+
+.field-label.is-ghost {
+  color: var(--text-3);
+}
+
+.field-label.on {
+  color: var(--gold);
+}
+
+.field-flat i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.field-flat i.is-up { background: var(--green); box-shadow: 0 0 18px var(--green); }
+.field-flat i.is-down { background: var(--down); box-shadow: 0 0 18px var(--down); }
+
+.field-scrub {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.field-scrub input { width: 100%; }
+
+.field-glass {
+  position: absolute;
+  right: 16px;
+  bottom: 108px;
+  width: min(320px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: rgba(12, 16, 22, 0.82);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.field-glass h2 {
+  margin: 8px 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+}
+
+.field-glass dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.field-glass dt { color: var(--text-3); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.field-glass dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.field-note,
+.field-team {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.field-team {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+}
+
+.mind-sky {
+  position: relative;
+  min-height: 140px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 40%, #172033, #07090d 70%);
+  overflow: hidden;
+}
+
+.mind-sky i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.mind-sky i.is-up { background: var(--green); box-shadow: 0 0 10px var(--green); }
+.mind-sky i.is-down { background: var(--down); box-shadow: 0 0 10px var(--down); }
+.mind-sky span { position: absolute; left: 12px; bottom: 10px; color: var(--text-3); font-size: 12px; }
