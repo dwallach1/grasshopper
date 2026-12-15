@@ -1,0 +1,85 @@
+{
+  "window": "dev",
+  "events": 1314,
+  "variants": {
+    "A": {
+      "variant": "A",
+      "start": 4700.0,
+      "end": 10356.34893140664,
+      "cagr": 0.09187407432976102,
+      "max_drawdown": -0.20178483869435326,
+      "sharpe": 0.6633899843845074,
+      "worst_month": -0.09334299400420631,
+      "turnover": 0.06789184910353813,
+      "short_term_gain_share": null,
+      "buys": 0,
+      "n_days": 2264
+    },
+    "B": {
+      "variant": "B",
+      "start": 4700.0,
+      "end": 4519.923808031495,
+      "cagr": -0.004337006375390695,
+      "max_drawdown": -0.20523502232768143,
+      "sharpe": -0.012009167530471316,
+      "worst_month": -0.06148286799985592,
+      "turnover": 20.79944119667949,
+      "short_term_gain_share": 1.0,
+      "buys": 832,
+      "n_days": 2264
+    },
+    "C50": {
+      "variant": "C50",
+      "start": 4700.0,
+      "end": 6969.274640659264,
+      "cagr": 0.04480340272236982,
+      "max_drawdown": -0.15193172240547081,
+      "sharpe": 0.506672202271092,
+      "worst_month": -0.05487347458652492,
+      "turnover": 9.680402934240151,
+      "short_term_gain_share": 1.0,
+      "buys": 832,
+      "n_days": 2264
+    },
+    "C70": {
+      "variant": "C70",
+      "start": 4700.0,
+      "end": 8219.887055453462,
+      "cagr": 0.0641654159246019,
+      "max_drawdown": -0.16324879363419498,
+      "sharpe": 0.606745352254956,
+      "worst_month": -0.06925186661701843,
+      "turnover": 4.947716955148116,
+      "short_term_gain_share": 1.0,
+      "buys": 832,
+      "n_days": 2264
+    },
+    "D50": {
+      "variant": "D50",
+      "start": 4700.0,
+      "end": 7367.3133780715,
+      "cagr": 0.051279563016812135,
+      "max_drawdown": -0.10824955242042456,
+      "sharpe": 0.6856457434868088,
+      "worst_month": -0.04622226142034469,
+      "turnover": 1.663002140678218,
+      "short_term_gain_share": 1.0,
+      "buys": 127,
+      "n_days": 2264
+    },
+    "D70": {
+      "variant": "D70",
+      "start": 4700.0,
+      "end": 8456.730462857146,
+      "cagr": 0.06753384532308293,
+      "max_drawdown": -0.1453948054450298,
+      "sharpe": 0.6734879171912271,
+      "worst_month": -0.06497623322837054,
+      "turnover": 0.9097826221303827,
+      "short_term_gain_share": 1.0,
+      "buys": 127,
+      "n_days": 2264
+    }
+  },
+  "sha256": "c7d9a8f80a9b67fdd26ef0e16467e29692312d5eefd1f5daef1998a64c2a05fa"
+}
