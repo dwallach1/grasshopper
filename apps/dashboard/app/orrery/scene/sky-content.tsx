@@ -126,7 +126,7 @@ export function SkyContent(props: SkyProps) {
       <ambientLight intensity={0.18} />
       <Studio />
       <Suspense fallback={null}>
-        <StarRig world={props.world} visible={props.view !== 'mind'} />
+        <StarRig world={props.world} visible={props.view !== 'mind'} showNames={props.level === 'galaxy'} />
       </Suspense>
       <instancedMesh ref={horizonRef} args={[undefined, undefined, 3]} frustumCulled={false}>
         <torusGeometry args={[1, 0.0075, 12, 256]} />

@@ -9,7 +9,7 @@ import type { OrreryWorld } from '../../../lib/orrery';
 import { PALETTE } from './palette';
 
 /** Three glass stars. Transmission is only here, not on every lot. */
-export function StarRig({ world, visible }: { world: OrreryWorld; visible: boolean }) {
+export function StarRig({ world, visible, showNames }: { world: OrreryWorld; visible: boolean; showNames: boolean }) {
   return (
     <group visible={visible}>
       {world.systems.map((system) => (
@@ -27,16 +27,18 @@ export function StarRig({ world, visible }: { world: OrreryWorld; visible: boole
             />
           </mesh>
           <pointLight color={system.star} intensity={8} distance={5.5} decay={2} />
-          <Text
-            position={[0, 0.78, 0]}
-            fontSize={0.11}
-            color={PALETTE.dust}
-            anchorX="center"
-            anchorY="middle"
-            letterSpacing={0.32}
-          >
-            {system.name}
-          </Text>
+          {showNames ? (
+            <Text
+              position={[0, 0.78, 0]}
+              fontSize={0.11}
+              color={PALETTE.dust}
+              anchorX="center"
+              anchorY="middle"
+              letterSpacing={0.32}
+            >
+              {system.name}
+            </Text>
+          ) : null}
           <DeployArc ratio={system.deployed.state === 'stored' ? system.deployed.value : null} />
         </group>
       ))}

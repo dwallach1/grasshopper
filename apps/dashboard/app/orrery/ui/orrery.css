@@ -684,9 +684,12 @@
 .loss { color: var(--ember); }
 
 @media (max-width: 1099px) {
-  .dial svg { width: 120px; height: 96px; }
-  .socket, .seat { width: 36px; height: 36px; }
+  .dial { gap: var(--grid); }
+  .dial svg { width: 96px; height: 72px; }
+  .dial-figure .num { font-size: 28px; }
+  .socket, .seat { width: 32px; height: 32px; }
   .nav-read .num { font-size: 32px; }
+  .glass { padding: var(--grid); }
 }
 
 @media (min-width: 1100px) {
