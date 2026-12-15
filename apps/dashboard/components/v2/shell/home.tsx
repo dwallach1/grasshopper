@@ -358,6 +358,15 @@ const SINCE_GLYPH = { fill: '●', line: '—', thought: '◇', letter: '✉', r
  * from the ledger) plus what moved between the two looks (client, two stored
  * values each). Nothing here is interpolated; a side that was not stored drops out.
  */
+/** Chips shown before "+N more"; the rest open with the stored events. */
+const CHIP_CAP = 4;
+
+/** "MCO", "MCO, AAPL", or "MCO, AAPL +3". */
+function symbolsLabel(symbols: readonly string[]): string {
+  const head = symbols.slice(0, 2).join(', ');
+  return symbols.length > 2 ? head + ' +' + (symbols.length - 2) : head;
+}
+
 function SincePanel({ since, diff, liveState }: { since: SinceSummary; diff: LookDiff | null; liveState: LiveState }) {
   const [open, setOpen] = useState(false);
   if (since.lastSeenAt === null || liveState !== 'live') {
@@ -373,13 +382,15 @@ function SincePanel({ since, diff, liveState }: { since: SinceSummary; diff: Loo
   const chips: { key: string; text: string; tone: 'ember' | 'lumen' | 'neutral' }[] = [];
   if (diff !== null) {
     if (diff.navDelta !== null && diff.navDelta !== 0) chips.push({ key: 'nav', text: 'NAV ' + signedMoney(diff.navDelta), tone: diff.navDelta < 0 ? 'ember' : 'lumen' });
-    for (const symbol of diff.opened) chips.push({ key: 'open-' + symbol, text: 'opened ' + symbol, tone: 'lumen' });
-    for (const symbol of diff.closed) chips.push({ key: 'close-' + symbol, text: 'closed ' + symbol, tone: 'neutral' });
+    if (diff.opened.length > 0) chips.push({ key: 'opened', text: 'opened ' + symbolsLabel(diff.opened), tone: 'lumen' });
+    if (diff.closed.length > 0) chips.push({ key: 'closed', text: 'closed ' + symbolsLabel(diff.closed), tone: 'neutral' });
     for (const move of diff.crossed) chips.push({ key: 'cross-' + move.symbol, text: move.symbol + (move.under ? ' under its line' : ' back above'), tone: move.under ? 'ember' : 'lumen' });
     for (const move of diff.lines) chips.push({ key: 'line-' + move.symbol, text: move.symbol + ' line ' + unsignedMoney(move.from) + ' → ' + unsignedMoney(move.to), tone: move.to > move.from ? 'lumen' : 'ember' });
     for (const move of diff.stages) chips.push({ key: 'stage-' + move.symbol, text: move.symbol + ' ' + (move.to ?? 'no signal').replace('_', ' '), tone: 'neutral' });
   }
   const events = since.events.slice(0, 12);
+  const hidden = open ? 0 : Math.max(0, chips.length - CHIP_CAP);
+  const shown = hidden > 0 ? chips.slice(0, CHIP_CAP) : chips;
   return (
     <section className="v2-since" data-region="since" data-new={since.nothingNew && chips.length === 0 ? 'false' : 'true'} aria-label="Since you looked">
       <p className="v2-since-kicker">
@@ -389,9 +400,14 @@ function SincePanel({ since, diff, liveState }: { since: SinceSummary; diff: Loo
       <p className="v2-since-line">{since.line}</p>
       {chips.length === 0 ? null : (
         <ul className="v2-since-chips">
-          {chips.map((chip) => (
+          {shown.map((chip) => (
             <li key={chip.key} data-tone={chip.tone}>{chip.text}</li>
           ))}
+          {hidden > 0 ? (
+            <li data-tone="neutral">
+              <button type="button" className="v2-since-more" onClick={() => setOpen(true)}>+{hidden} more</button>
+            </li>
+          ) : null}
         </ul>
       )}
       {events.length === 0 ? null : (

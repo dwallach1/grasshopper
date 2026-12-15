@@ -1404,3 +1404,13 @@ a.v2-lot-symbol {
 a.v2-lot-symbol:hover {
   color: var(--text-1);
 }
+
+.v2-since-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
