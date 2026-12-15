@@ -26,6 +26,8 @@ export type FieldBody = {
   entry: number | null;
   line: number | null;
   why: string;
+  symbol: string;
+  unit: 'USD' | 'SOL';
   life: 'live' | 'closed';
   openedAt: string | null;
   closedAt: string | null;
@@ -93,6 +95,8 @@ export function fieldBodies(
       entry: lot.holding.cost,
       line,
       why: lot.why,
+      symbol: lot.holding.glyph,
+      unit: section.unit,
       life,
       openedAt: openedAt.get(lot.holding.glyph) ?? openedAt.get(lot.name) ?? null,
       closedAt: closedAt.get(lot.holding.glyph) ?? closedAt.get(lot.name) ?? null,
@@ -129,4 +133,48 @@ export function bodiesAt(bodies: readonly FieldBody[], atMs: number | null, late
     value: null,
     size: 0.38,
   }));
+}
+
+/**
+ * Book day P/L as a fraction of NAV. Null when either figure is missing.
+ * This is the book's breath, not a per-lot day move. Lots do not store one.
+ */
+export function bookBreath(dayPnl: number | null, nav: number | null): number | null {
+  if (dayPnl === null || nav === null || !(nav > 0) || !Number.isFinite(dayPnl)) return null;
+  return Math.min(Math.abs(dayPnl) / nav, 0.25);
+}
+
+export type FieldSpark = { id: string; radius: number; angle: number };
+
+/**
+ * Stored fill prices, placed by the same stop rule as the body.
+ * One fill is not a path. A missing line cannot place a price.
+ */
+export function fieldSparks(
+  bodies: readonly FieldBody[],
+  fills: readonly { symbol: string; price: number | null; at: string }[],
+): FieldSpark[] {
+  const bySymbol = new Map<string, { price: number; at: string }[]>();
+  for (const fill of fills) {
+    if (fill.price === null || !(fill.price > 0) || !Number.isFinite(fill.price) || !fill.symbol) continue;
+    const rows = bySymbol.get(fill.symbol) ?? [];
+    rows.push({ price: fill.price, at: fill.at });
+    bySymbol.set(fill.symbol, rows);
+  }
+  const sparks: FieldSpark[] = [];
+  for (const body of bodies) {
+    if (body.life !== 'live' || body.line === null) continue;
+    const rows = (bySymbol.get(body.symbol) ?? [])
+      .filter((row) => typeof row.at === 'string' && Number.isFinite(Date.parse(row.at)))
+      .sort((a, b) => a.at.localeCompare(b.at) || a.price - b.price)
+      .slice(-6);
+    if (rows.length < 2) continue;
+    rows.forEach((row, index) => {
+      const place = fieldPlacement(row.price, body.line);
+      if (place.kind === 'unmarked') return;
+      const spread = (index - (rows.length - 1) / 2) * 0.045;
+      sparks.push({ id: body.id, radius: place.radius, angle: body.angle + spread });
+    });
+  }
+  return sparks;
 }

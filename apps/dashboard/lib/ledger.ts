@@ -549,8 +549,8 @@ async function loadBenchmarkCloses(sql: Sql): Promise<JsonObjectRow[]> {
       select symbol, session_date::text, close
       from public.benchmark_closes
       where symbol = 'SPY'
-      order by session_date asc
-      limit 4000
+      order by session_date desc
+      limit 1000
     `) as JsonObjectRow[];
   } catch (error) {
     console.error(JSON.stringify({

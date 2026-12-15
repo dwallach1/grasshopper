@@ -650,7 +650,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       restGet(SHADOWS_QUERY, true),
       restGet(CLIP_DISPOSITIONS_QUERY, true),
       restGet(OWED_CLOSED_CLIPS_QUERY, true),
-      restGet('benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.asc&limit=4000', true),
+      restGet('benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.desc&limit=1000', true),
       restGet('quantanamo_paper_signals?select=session_date,rule_id,symbol,action,paper_price&order=session_date.asc&limit=500', true),
     ]);
     refuseManySectionFailures(failures);
