@@ -1,0 +1,56 @@
+{
+  "locked_on": "2026-12-15",
+  "lock_session": "2026-12-16",
+  "n_trials": 8,
+  "holdout_used": false,
+  "rules": [
+    {
+      "rank": 1,
+      "id": "rev_trend_drift",
+      "entry": "reaction_close",
+      "train": {
+        "n": 362,
+        "mean": 0.010352060337499762,
+        "median": 0.0029706726527154526,
+        "hit": 0.5276243093922652,
+        "sharpe": 0.1402862509333444,
+        "deflated_sharpe": 0.048788958079698186,
+        "mean_ex_top2": 0.00848772150801798,
+        "max_drawdown": 0.07424064068845468,
+        "turnover_names": 133
+      }
+    },
+    {
+      "rank": 2,
+      "id": "eps_trend_drift",
+      "entry": "reaction_close",
+      "train": {
+        "n": 401,
+        "mean": 0.008677466710801012,
+        "median": 0.002725944903685383,
+        "hit": 0.5187032418952618,
+        "sharpe": 0.12109174880908599,
+        "deflated_sharpe": 0.03416932059812208,
+        "mean_ex_top2": 0.007161820583914697,
+        "max_drawdown": 0.07017486491082785,
+        "turnover_names": 186
+      }
+    },
+    {
+      "rank": 3,
+      "id": "sector_rs_pos",
+      "entry": "pre_close",
+      "train": {
+        "n": 731,
+        "mean": 0.00714105505826103,
+        "median": -0.002250558974205073,
+        "hit": 0.48700410396716826,
+        "sharpe": 0.07384614094588968,
+        "deflated_sharpe": 0.009503272873116975,
+        "mean_ex_top2": 0.0046912774252890355,
+        "max_drawdown": 0.12565063759172693,
+        "turnover_names": 216
+      }
+    }
+  ]
+}

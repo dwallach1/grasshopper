@@ -65,6 +65,9 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
     'symbol_sector_gaps',
     'symbol_sector_vault',
     'upsert_symbol_sector',
+    // phase-3 paper signals only (supabase/schemas/122_quantanamo_paper_signals.sql)
+    'steward_record_paper_signal',
+    'steward_paper_signals',
   ]),
   oddsborne_worker: new Set([
     'steward_entry_guidance',
