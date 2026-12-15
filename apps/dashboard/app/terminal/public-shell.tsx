@@ -6,6 +6,7 @@ import { fetchDeskPayload } from '../../lib/desk-client';
 import type { DeskPayload } from '../../lib/ledger-types';
 import { TerminalApp } from './app';
 import { CrtBoot } from './crt-boot';
+import { DeskSkeleton } from './desk-skeleton';
 import { DeskLiveline } from './desk-liveline';
 
 export function PublicTerminal() {
@@ -52,15 +53,12 @@ export function PublicTerminal() {
   }
 
   if (!desk) {
-    if (reduceMotion) {
-      return (
-        <main className="line-boot">
-          <p className="term-brand">GRASSHOPPER</p>
-          <DeskLiveline unit="USD" loading emptyText="waiting for ledger" showValue={false} />
-        </main>
-      );
-    }
-    return <CrtBoot desk={null} onDone={() => undefined} />;
+    return (
+      <>
+        <DeskSkeleton />
+        {reduceMotion ? null : <CrtBoot desk={null} onDone={() => undefined} />}
+      </>
+    );
   }
 
   return (

@@ -50,14 +50,14 @@ function exposure(
 }
 
 describe('desk nav labels', () => {
-  test('five operator tabs: Board landing, Book, Events, Tests, Team', () => {
+  test('operator tabs: Board, Book, Research, Earnings, Events, Tests, Team', () => {
     const labels = DESK_TABS.map((tab) => tab.label);
-    expect(labels).toEqual(['Board', 'Book', 'Events', 'Tests', 'Team']);
-    expect(DESK_TABS.map((tab) => tab.id)).toEqual(['leaderboard', 'book', 'events', 'backtests', 'team']);
-    expect(DESK_TABS.map((tab) => tab.key)).toEqual(['1', '2', '3', '4', '5']);
-    expect(DESK_TABS.map((tab) => tab.href)).toEqual(['/', '/book', '/events', '/backtests', '/team']);
-    expect(DESK_TABS.map((tab) => tab.go)).toEqual(['p', 'b', 'c', 'e', 'm']);
-    expect(DESK_SURFACES).toEqual(['leaderboard', 'book', 'events', 'backtests', 'team']);
+    expect(labels).toEqual(['Board', 'Book', 'Research', 'Earnings', 'Events', 'Tests', 'Team']);
+    expect(DESK_TABS.map((tab) => tab.id)).toEqual(['leaderboard', 'book', 'research', 'earnings', 'events', 'backtests', 'team']);
+    expect(DESK_TABS.map((tab) => tab.key)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    expect(DESK_TABS.map((tab) => tab.href)).toEqual(['/', '/book', '/research', '/earnings', '/events', '/backtests', '/team']);
+    expect(DESK_TABS.map((tab) => tab.go)).toEqual(['p', 'b', 'q', 'y', 'c', 'e', 'm']);
+    expect(DESK_SURFACES).toEqual(['leaderboard', 'book', 'research', 'earnings', 'events', 'backtests', 'team']);
     expect(labels).not.toContain('Theses');
     expect(labels).not.toContain('Home');
     expect(labels).not.toContain('Risk');
@@ -66,7 +66,7 @@ describe('desk nav labels', () => {
     expect(labels).not.toContain('Lessons');
     expect(DESK_TABS.some((tab) => tab.go === 'r')).toBe(false);
     expect(DESK_SWIPE_TABS.map((tab) => tab.label)).toEqual(['Board', 'Book', 'Team']);
-    expect(PUBLIC_DESK_TABS.map((tab) => tab.label)).toEqual(['Board', 'Book', 'Team']);
+    expect(PUBLIC_DESK_TABS.map((tab) => tab.label)).toEqual(['Board', 'Book', 'Research', 'Earnings', 'Team']);
     for (const label of labels) {
       expect(label.length).toBeGreaterThan(3);
       expect(/^[A-Z]{3,4}$/.test(label)).toBe(false);

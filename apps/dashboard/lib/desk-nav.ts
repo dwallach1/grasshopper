@@ -10,6 +10,8 @@
 export const DESK_SURFACES = [
   'leaderboard',
   'book',
+  'research',
+  'earnings',
   'events',
   'backtests',
   'team',
@@ -28,9 +30,11 @@ export type DeskTab = {
 export const DESK_TABS: readonly DeskTab[] = [
   { href: '/', id: 'leaderboard', key: '1', label: 'Board', go: 'p' },
   { href: '/book', id: 'book', key: '2', label: 'Book', go: 'b' },
-  { href: '/events', id: 'events', key: '3', label: 'Events', go: 'c' },
-  { href: '/backtests', id: 'backtests', key: '4', label: 'Tests', go: 'e' },
-  { href: '/team', id: 'team', key: '5', label: 'Team', go: 'm' },
+  { href: '/research', id: 'research', key: '3', label: 'Research', go: 'q' },
+  { href: '/earnings', id: 'earnings', key: '4', label: 'Earnings', go: 'y' },
+  { href: '/events', id: 'events', key: '5', label: 'Events', go: 'c' },
+  { href: '/backtests', id: 'backtests', key: '6', label: 'Tests', go: 'e' },
+  { href: '/team', id: 'team', key: '7', label: 'Team', go: 'm' },
 ] as const;
 
 /**
@@ -42,8 +46,12 @@ export type DeskSwipeSurface = (typeof DESK_SWIPE_SURFACES)[number];
 
 export const DESK_SWIPE_TABS: readonly DeskTab[] = DESK_SWIPE_SURFACES.map((id) => tabForSurface(id));
 
-/** Public chrome is the same three surfaces as the swipe deck. */
-export const PUBLIC_DESK_SURFACES = DESK_SWIPE_SURFACES;
+/**
+ * Phone dock, operator and public. Events and Tests stay on the desktop nav
+ * and the command palette. Swipe stays Board / Book / Team.
+ */
+export const PHONE_SURFACES = ['leaderboard', 'book', 'research', 'earnings', 'team'] as const;
+export const PUBLIC_DESK_SURFACES = PHONE_SURFACES;
 export const PUBLIC_DESK_TABS: readonly DeskTab[] = PUBLIC_DESK_SURFACES.map((id) => tabForSurface(id));
 
 /** Old bookmarks → current surfaces. Keep chrome mounted; do not 404. */
@@ -82,6 +90,12 @@ function surfaceFromHead(head: string): DeskSurface {
     case 'ontology':
     case 'learnings':
       return 'book';
+    case 'research':
+    case 'queue':
+      return 'research';
+    case 'earnings':
+    case 'sheet':
+      return 'earnings';
     case 'events':
     case 'catalysts':
       return 'events';
@@ -125,6 +139,10 @@ export function surfaceFromGoLetter(letter: string): DeskSurface | null {
       return 'book';
     case 'k':
       return 'backtests';
+    case 'q':
+      return 'research';
+    case 'y':
+      return 'earnings';
     case 't':
     case 'l':
     case 'o':

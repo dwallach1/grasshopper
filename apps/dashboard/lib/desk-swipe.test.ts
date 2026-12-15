@@ -67,10 +67,10 @@ describe('desk swipe deck', () => {
     expect(isSwipeSurface('events')).toBe(false);
     expect(isSwipeSurface('backtests')).toBe(false);
     expect(DESK_TABS.map((tab) => tab.id)).toEqual([
-      'leaderboard', 'book', 'events', 'backtests', 'team',
+      'leaderboard', 'book', 'research', 'earnings', 'events', 'backtests', 'team',
     ]);
-    expect(PUBLIC_DESK_TABS.map((tab) => tab.label)).toEqual(['Board', 'Book', 'Team']);
-    expect(PUBLIC_DESK_TABS.map((tab) => tab.href)).toEqual(['/', '/book', '/team']);
+    expect(PUBLIC_DESK_TABS.map((tab) => tab.label)).toEqual(['Board', 'Book', 'Research', 'Earnings', 'Team']);
+    expect(PUBLIC_DESK_TABS.map((tab) => tab.href)).toEqual(['/', '/book', '/research', '/earnings', '/team']);
   });
 
   test('reduced motion snaps with no travel animation', () => {

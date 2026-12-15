@@ -18,7 +18,7 @@ import { clipNoteFollowsChip } from '../../lib/closed-clip-feedback';
 import { assembleBookOpen, type BookOpenTicket } from '../../lib/book-open-strip';
 import { blurFocusWithin } from '../../lib/desk-focus';
 import { isMarkStale } from '../../lib/desk-freshness';
-import type { DeskPayload, LessonRow } from '../../lib/ledger-types';
+import type { DeskPayload, EquityEarningsRow, LessonRow } from '../../lib/ledger-types';
 import {
   cameBackCounts,
   cameBackLine,
@@ -55,6 +55,7 @@ import {
   beliefKindText,
   changeText,
   headerAmount,
+  impliedMoveFraction,
   leanText,
   lessonGapText,
   lotLine,
@@ -83,8 +84,10 @@ import { waitingBlurb, waitingTestsForThesis, type WaitingTest } from '../../lib
 import { CandidateReviewQueue } from './candidate-review';
 import { DeskLiveline } from './desk-liveline';
 import { budgetFill, lineRoom } from '../../lib/desk-meters';
+import { heldDays, lineSortKey, nearLine, pnlAttribution, priceTrack } from '../../lib/desk-curve';
 import { age, pnlClass } from './format';
 import { LessonQueue } from './lesson-queue';
+import { PnlBars, PriceTrack, Sparkline } from './signed-curve';
 
 /** What a tap opened: a position (with its thesis) or a thesis on its own. */
 type Reading =
@@ -327,6 +330,15 @@ export function BookPanel({
     return map;
   }, [books, desk.cycles, desk.lesson_waits, desk.tests, nowMs]);
   const tickets = useMemo(() => assembleBookOpen(desk).rows.flatMap((row) => row.tickets), [desk]);
+  const openedAt = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of desk.positions ?? []) {
+      if (!row.opened_at) continue;
+      if (row.status.toLowerCase() === 'closed') continue;
+      map.set(row.symbol, row.opened_at);
+    }
+    return map;
+  }, [desk.positions]);
   const [reading, setReading] = useState<Reading | null>(null);
   const detailRef = useRef<HTMLElement>(null);
   const booksRef = useRef<HTMLDivElement>(null);
@@ -385,6 +397,10 @@ export function BookPanel({
             waitingByThesis={waitingByThesis}
             onOpenLot={(id) => openReading({ kind: 'lot', id })}
             onOpenIdea={(id) => openReading({ kind: 'idea', id })}
+            tickets={tickets}
+            openedAt={openedAt}
+            earnings={desk.earnings ?? []}
+            nowMs={nowMs}
           />
         ))}
         <div className="books-notes">
@@ -473,16 +489,30 @@ function StewardSection({
   waitingByThesis,
   onOpenLot,
   onOpenIdea,
+  tickets,
+  openedAt,
+  earnings,
+  nowMs,
 }: {
   section: BooksSection;
   shadows?: ShadowCandidate[];
   waitingByThesis: ReadonlyMap<string, string>;
   onOpenLot: (id: string) => void;
   onOpenIdea: (id: string) => void;
+  tickets: readonly BookOpenTicket[];
+  openedAt: ReadonlyMap<string, string>;
+  earnings: readonly EquityEarningsRow[];
+  nowMs: number;
 }) {
   const change = changeText(section.return_pct);
   const lessonGaps = lessonGapText(section.lesson_gaps);
   const watched = section.watching.length === 1 ? section.watching[0] : undefined;
+  const open = [...section.open].sort((a, b) => (
+    lineSortKey(a.holding.mark, a.holding.invalidation?.price ?? null)
+    - lineSortKey(b.holding.mark, b.holding.invalidation?.price ?? null)
+    || a.name.localeCompare(b.name)
+  ));
+  const attributed = pnlAttribution(open.map((lot) => ({ name: lot.name, pnl: lot.holding.upl })));
   return (
     <section className="books-steward" data-steward={section.slug} aria-label={section.name}>
       <header className="books-head">
@@ -528,14 +558,24 @@ function StewardSection({
           <p key={row.candidate_key} className="books-line" data-shadow={row.candidate_key}>{text}</p>
         );
       })}
-      {section.open.length ? (
-        <ul className="books-lots" aria-label={`${section.name} open positions`}>
-          {section.open.map((lot) => (
-            <li key={lot.holding.id}>
-              <LotRow lot={lot} onOpen={onOpenLot} />
-            </li>
-          ))}
-        </ul>
+      {open.length ? (
+        <>
+          <PnlBars lots={attributed} format={(value) => formatAmount(value, section.unit)} />
+          <ul className="books-lots" aria-label={`${section.name} open positions`}>
+            {open.map((lot) => (
+              <li key={lot.holding.id}>
+                <LotRow
+                  lot={lot}
+                  onOpen={onOpenLot}
+                  ticket={holdingTicket(lot.holding, tickets)}
+                  openedAt={openedAt.get(lot.holding.glyph) ?? openedAt.get(lot.name) ?? null}
+                  earnings={earnings.find((row) => row.symbol === lot.holding.glyph || row.symbol === lot.name)}
+                  nowMs={nowMs}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <p className="books-none">Nothing open right now.</p>
       )}
@@ -656,16 +696,43 @@ function ClipChip({ label }: { label: string }) {
   return <span className="books-clip-chip" data-chip={clipKind(label)}>{label}</span>;
 }
 
-function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }) {
+function LotRow({
+  lot,
+  onOpen,
+  ticket,
+  openedAt,
+  earnings,
+  nowMs,
+}: {
+  lot: BooksLot;
+  onOpen: (id: string) => void;
+  ticket?: BookOpenTicket;
+  openedAt?: string | null;
+  earnings?: EquityEarningsRow;
+  nowMs?: number;
+}) {
   const h = lot.holding;
   const amount = lotAmount(h);
   const pnl = lotPnl(h);
+  const line = h.invalidation?.price ?? null;
+  const near = h.life === 'live' && nearLine(h.mark, line);
+  const days = h.life === 'live' ? heldDays(openedAt, nowMs ?? Number.NaN) : null;
+  const implied = earnings ? impliedMoveFraction(earnings) : null;
+  const track = h.life === 'live'
+    ? priceTrack([
+      ...(h.cost != null ? [{ kind: 'entry' as const, price: h.cost }] : []),
+      ...(h.mark != null ? [{ kind: 'mark' as const, price: h.mark }] : []),
+      ...(line != null ? [{ kind: 'line' as const, price: line }] : []),
+      ...(ticket?.kill_mid != null ? [{ kind: 'other' as const, price: ticket.kill_mid }] : []),
+    ])
+    : null;
   return (
     <button
       type="button"
-      className="books-lot"
+      className={`books-lot${near ? ' is-near' : ''}`}
       data-lot={h.id}
       data-life={h.life}
+      data-near={near ? '1' : undefined}
       onClick={() => onOpen(h.id)}
     >
       <span className="books-lot-top">
@@ -675,6 +742,12 @@ function LotRow({ lot, onOpen }: { lot: BooksLot; onOpen: (id: string) => void }
       </span>
       <span className="books-lot-why">{lotLine(lot)}</span>
       <LotLineRoom lot={lot} />
+      {near ? <span className="lot-flag">within 1% of the line</span> : null}
+      {days !== null ? <span className="lot-held">{days === 1 ? 'held 1 day' : `held ${days} days`}</span> : null}
+      {earnings?.report_date ? <span className="lot-held">reports {earnings.report_date}</span> : null}
+      {implied !== null ? <span className="lot-held">options about {(implied * 100).toFixed(1)}%</span> : null}
+      {track ? <PriceTrack marks={track.marks} /> : null}
+      {ticket && ticket.points.length > 1 ? <Sparkline points={ticket.points} color="#3ee08f" /> : null}
       {lot.clip_chip ? <ClipChip label={lot.clip_chip} /> : null}
     </button>
   );

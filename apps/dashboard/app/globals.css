@@ -7162,16 +7162,16 @@ html.is-public-desk body {
 }
 
 .term.is-line .line-hero.line-art {
-  --ink: #1c1915;
-  --ink-2: #5e564c;
-  --ink-3: #7a7166;
-  --card: #fffaf1;
-  --card-line: rgba(58, 46, 30, 0.12);
+  --ink: #eef3f7;
+  --ink-2: #b4c0cc;
+  --ink-3: #8b99a8;
+  --card: #141b24;
+  --card-line: rgba(232, 238, 246, 0.12);
   padding: 8px 8px 10px;
   border-radius: 18px;
-  border-color: rgba(58, 46, 30, 0.12);
-  background: #fffaf1;
-  color: #1c1915;
+  border-color: rgba(232, 238, 246, 0.12);
+  background: #141b24;
+  color: #eef3f7;
 }
 
 .term.is-line .line-hero.line-art .line-frame.is-quiet > div:not(:has(canvas)) {
@@ -7525,5 +7525,380 @@ html.is-public-desk body {
   .term.is-line .term-main,
   .term.is-swipe .term-main {
     padding: 0;
+  }
+}
+
+/* ——— Second pass: signed curves, research, earnings, palette ——— */
+
+.signed-curve {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.signed-curve svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 180px;
+  background: #10161e;
+  border-radius: 12px;
+}
+
+.signed-curve.is-idle {
+  opacity: 0.72;
+}
+
+.curve-zero {
+  stroke: rgba(238, 243, 247, 0.2);
+  stroke-dasharray: 3 4;
+}
+
+.curve-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.curve-missing,
+.curve-empty {
+  color: var(--text-3);
+  margin: 0;
+}
+
+.curve-dd p {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+}
+
+.curve-dd-track {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.curve-dd-track span {
+  display: block;
+  height: 100%;
+  opacity: 0.85;
+}
+
+.spark {
+  display: block;
+  width: 72px;
+  height: 22px;
+  margin-top: 6px;
+}
+
+.price-track {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.price-track-rail {
+  position: relative;
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.price-track-rail i {
+  position: absolute;
+  top: -3px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+.price-track-rail i.is-mark { background: var(--text); }
+.price-track-rail i.is-line { background: var(--down); }
+.price-track-rail i.is-entry { background: var(--gold); }
+.price-track-rail i.is-other { background: #7eb6ff; }
+
+.price-track-label {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.price-track-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+}
+
+.price-track-label + .price-track-label::before {
+  content: "· ";
+  color: var(--text-3);
+}
+
+.lot-flag {
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lot-held {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.books-lot.is-near {
+  border-color: rgba(226, 182, 87, 0.55);
+}
+
+.pnl-bars {
+  list-style: none;
+  margin: 8px 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pnl-bars li {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(48px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-bars b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pnl-bar-track {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.pnl-bar-track i {
+  display: block;
+  height: 100%;
+}
+
+.pnl-bar-track i.up { background: var(--green); }
+.pnl-bar-track i.down { background: var(--down); }
+
+.research-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 18px 16px 96px;
+}
+
+.research-card,
+.earn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.research-card > header,
+.earn-card > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.research-card > header b,
+.earn-card > header b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.research-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.research-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.research-list p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.research-pass {
+  margin: 0;
+  font-size: 14px;
+}
+
+.earn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.earn-card p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.earn-gate {
+  color: var(--text) !important;
+  font-size: 13px;
+}
+
+.palette {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: 12vh 16px 16px;
+}
+
+.palette-dismiss {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.palette-card {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #121820;
+  box-shadow: var(--shadow-card);
+}
+
+.palette-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #07090d;
+  color: var(--text);
+}
+
+.palette-card ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.palette-card li button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.palette-card li button:hover,
+.palette-card li button:focus-visible {
+  background: rgba(226, 182, 87, 0.12);
+}
+
+.desk-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  padding: 20px 16px;
+  background: #07090d;
+}
+
+.sk {
+  border-radius: 16px;
+  background: linear-gradient(90deg, #121820 0%, #1a2330 50%, #121820 100%);
+  background-size: 200% 100%;
+}
+
+.sk-bar { height: 48px; }
+.sk-title { height: 36px; width: 40%; }
+.sk-chart { height: 220px; }
+.sk-card { height: 88px; }
+
+.term-fresh.is-pulse .term-chip i {
+  box-shadow: 0 0 0 4px rgba(62, 224, 143, 0.28);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sk {
+    animation: sk-sheen 1.4s ease-in-out infinite;
+  }
+
+  .term-fresh.is-pulse .term-chip i {
+    animation: pulse-dot 1.2s var(--ease);
+  }
+}
+
+@keyframes sk-sheen {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.45); }
+  100% { transform: scale(1); }
+}
+
+@media (min-width: 980px) {
+  .earn-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .research-stage {
+    max-width: 1100px;
+  }
+}
+
+@media (max-width: 720px) {
+  .term-dock a {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    min-height: 52px;
   }
 }
