@@ -29,6 +29,7 @@ credentials.*.json
 
 # QUANTANAMO raw vendor cache. Derived event tables are committed.
 stewards/quantanamo/research/cache/raw/
+stewards/quantanamo/research/cache/phase4/
 # Local paper journal. The ledger is the record once --execute is used.
 stewards/quantanamo/research/forward_journal.jsonl
 

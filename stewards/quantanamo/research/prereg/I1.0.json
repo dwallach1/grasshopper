@@ -1,0 +1,31 @@
+{
+  "spec_id": "I1.0",
+  "frozen_at": "2026-12-15T02:45:00+00:00",
+  "git_commit_of_code": "3c3b87554ea77b98f37c32af4d3f0fc84b880ca6",
+  "universe": "Point-in-time S&P 500 on the development set and point-in-time S&P 400 on confirmation. Issuer market cap >= $1B when shares outstanding times price is known. An S&P 500 member with unknown shares passes the $1B screen because index membership required it; an S&P 400 name with unknown shares is skipped. Price of the transaction >= $5. Not PLTR.",
+  "excluded": ["PLTR"],
+  "signal_definition": "Form 4 code P, acquired, not 10b5-1 when the checkbox is 1, owner is an officer or director, trade value >= $25000, not a routine same-calendar-month purchase in each of the prior two years, and not a cluster where 80% or more of the buys share date and price. Event is two or more distinct opportunistic insiders within 10 calendar days, or one CEO or CFO buy >= $250000. Timestamp is the SEC acceptance time when submissions has it, otherwise the filing date treated as after the close.",
+  "entry": "next regular-session open. Skip if that open gaps up more than 5% versus the prior close.",
+  "exit": "Close of the 10th session after entry, or close <= entry*0.92, or close >= entry*1.15. No earnings session in the next 5 sessions.",
+  "stops": "0.92 times the entry open, and a take-profit at 1.15, both on the daily close",
+  "cost_bp_per_side": {"sp500": 8, "sp400": 15},
+  "datasets": {
+    "dev": "SP500 2010-01-01..2018-12-31",
+    "confirm": "SP400 2019-01-01..2026-12-14",
+    "forward_start": "2026-12-21"
+  },
+  "primary_hypothesis": "Net excess versus SPY over the holding window is > 0 with t >= 3 clustered by event week on confirmation, and the same-stock placebo shifted +180 trading days is worse than the real window.",
+  "dev_gate": "The single arm must have n >= 40, mean excess versus SPY after 1x cost > 0, median excess >= 0, mean excess after dropping the two best trades > 0, and mean excess greater than the +180-trading-day placebo.",
+  "pass_criteria": [
+    "confirmation net mean excess >= 0.0030 after 1x cost and > 0 after 2x cost",
+    "t >= 3 clustered by signal week",
+    "median excess >= 0 and mean excess after dropping the two best trades > 0",
+    "positive in at least 2 of 3 sub-periods 2019-2021, 2022-2023, 2024-2026, and ex-2020 mean excess > 0",
+    "beats same-window SPY and the equal-weight universe",
+    "placebo mean excess is below the real mean excess"
+  ],
+  "arms_allowed": ["cluster_or_large_officer"],
+  "caps": {"max_new_per_week": 2, "max_concurrent": 3, "book_lots": 8, "book_new_per_week": 6},
+  "n_tests_in_family": 8,
+  "survivorship": "Same membership source as R1. Insider filings are point-in-time. Bulk files often lack the acceptance clock, so a filing date is treated as after the close."
+}

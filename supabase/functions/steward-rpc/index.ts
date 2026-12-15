@@ -70,6 +70,9 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
     'steward_paper_signals',
     // official SPY closes (supabase/schemas/123_benchmark_closes.sql; spy_closes.py)
     'upsert_benchmark_closes',
+    // phase-4 frozen specs and research results (supabase/schemas/132_quantanamo_prereg.sql)
+    'steward_record_prereg_look',
+    'steward_record_edge_test',
     // orrery daily marks, ratchet, book, narration, letters, paper scores, pass marks
     'steward_lot_mark_inputs',
     'upsert_lot_daily_marks',

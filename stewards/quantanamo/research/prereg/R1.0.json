@@ -1,0 +1,34 @@
+{
+  "spec_id": "R1.0",
+  "frozen_at": "2026-12-15T02:45:00+00:00",
+  "git_commit_of_code": "3c3b87554ea77b98f37c32af4d3f0fc84b880ca6",
+  "universe": "Point-in-time S&P 500 from the vendored pitindex seed and changes, dropping reconciliation rows. Price >= 10. 20-session median dollar volume >= 25000000.",
+  "excluded": ["PLTR"],
+  "signal_definition": "r5 = adjclose(t)/adjclose(t-5)-1. x = r5 - 0.5*SPY r5 - 0.5*sector-ETF r5. z = cross-sectional z-score of x on t. Signal when z <= -1.5 and x <= -0.04, no Item 2.02 earnings session in the previous or next 5 sessions, no blocking 8-K in the last 5 sessions, trailing-four-quarter gross profit / assets > 0, and adjclose >= 0.80 * trailing-252-session high. Sector map is sic_to_sector.json. A missing input skips the name.",
+  "entry": "next regular-session open",
+  "exit": "First of: close of the 5th session after the entry session; adjclose at or above adjclose(t-5); close at or below entry*0.93. Stops use the close, not the low.",
+  "stops": "0.93 times the entry open, evaluated on the daily close",
+  "cost_bp_per_side": {"sp500": 8, "sp400": 15},
+  "datasets": {
+    "dev": "SP500 2010-01-01..2018-12-31",
+    "confirm": "SP400 2019-01-01..2026-12-14",
+    "forward_start": "2026-12-21"
+  },
+  "primary_hypothesis": "Mean excess return versus same-window SPY after 1x cost is > 0 with t >= 3 clustered by signal week on the confirmation set.",
+  "dev_gate": "Select the arm with n >= 40 and the highest mean excess versus SPY after 1x cost. Proceed to the one confirmation look only if that arm also has median excess >= 0 and mean excess after dropping the two best trades > 0.",
+  "pass_criteria": [
+    "confirmation net mean excess >= 0.0030 after 1x cost and > 0 after 2x cost",
+    "t >= 3 clustered by signal week",
+    "median excess >= 0 and mean excess after dropping the two best trades > 0",
+    "positive in at least 2 of 3 sub-periods 2019-2021, 2022-2023, 2024-2026, and ex-2020 mean excess > 0",
+    "beats same-window SPY and the equal-weight universe"
+  ],
+  "arms_allowed": ["volratio", "no_volratio"],
+  "arm_notes": {
+    "volratio": "Also require mean(volume t-4..t) / mean(volume t-64..t-5) <= 1.5.",
+    "no_volratio": "The pre-registered secondary arm. No volume-ratio filter."
+  },
+  "caps": {"max_new_per_week": 3, "max_concurrent": 3, "book_lots": 8, "book_new_per_week": 6},
+  "n_tests_in_family": 8,
+  "survivorship": "Point-in-time membership from pitindex. Still not CRSP. For a reversal, any missed deletion flatters the result. The confirmation judgment haircuts the R1 mean by 0.25 percentage points."
+}
