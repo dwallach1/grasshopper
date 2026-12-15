@@ -535,7 +535,10 @@ function projectLabels(
       priority: label.priority,
     });
   }
-  const placed = placeLabelBoxes(boxes);
+  const placed = placeLabelBoxes(boxes, [
+    { x: 0, y: 0, w: width, h: 64 },
+    { x: 0, y: 48, w: Math.min(168, width * 0.46), h: 72 },
+  ]);
   for (const spot of placed) {
     const node = state.labelRefs.current.get(spot.id);
     const anchor = anchors.get(spot.id);

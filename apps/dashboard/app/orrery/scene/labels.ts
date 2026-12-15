@@ -72,9 +72,12 @@ export function sceneLabels(
 }
 
 /** Screen boxes for names. A box that cannot clear the others is hidden. */
-export function placeLabelBoxes(boxes: readonly LabelBox[]): PlacedLabel[] {
+export function placeLabelBoxes(
+  boxes: readonly LabelBox[],
+  reserved: readonly { x: number; y: number; w: number; h: number }[] = [],
+): PlacedLabel[] {
   const ordered = [...boxes].sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
-  const taken: { x: number; y: number; w: number; h: number }[] = [];
+  const taken: { x: number; y: number; w: number; h: number }[] = reserved.map((box) => ({ ...box }));
   const placed: PlacedLabel[] = [];
   for (const box of ordered) {
     const slot = findSlot(box, taken);
