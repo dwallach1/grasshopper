@@ -1,7 +1,7 @@
-import history from '../../../components/v2/mind/__fixtures__/mind-2026-12-14.json';
-import { Mind } from '../../../components/v2/mind/Mind';
-import { buildMind, parseMindHistory } from '../../../components/v2/mind/model';
+import { LiveMind } from '../../../components/v2/live/LiveMind';
 import '../../../components/v2/mind/mind.css';
+import { mindPayload } from '../../../lib/desk-v2/live/project';
+import { SNAPSHOT, snapshotDesk } from '../../../lib/desk-v2/live/snapshot';
 
 export const dynamic = 'force-static';
 
@@ -10,24 +10,8 @@ export const metadata = {
   description: 'What the agent believes, has tested and has learned. Every line is a stored row.',
 };
 
-/**
- * Mind on stored rows: theses, belief_updates, strategy_tests and research_lessons,
- * read-only from the ledger into a fixture (components/v2/mind/__fixtures__).
- */
+/** Mind on stored rows (theses, belief_updates, strategy_tests, research_lessons); snapshot first paint, then live. */
 export default function MindPage() {
-  const parsed = parseMindHistory(JSON.stringify(history));
-  if (parsed === null) {
-    return (
-      <main className="v2-frame v2-empty" data-orrery-route="mind">
-        <span className="v2-hatch-label">no signal</span>
-        <p>The stored research rows did not parse.</p>
-      </main>
-    );
-  }
-  const model = buildMind(parsed);
-  return (
-    <div data-orrery-route="mind">
-      <Mind model={model} steward="QUANTANAMO" />
-    </div>
-  );
+  const desk = snapshotDesk();
+  return <LiveMind initial={desk === null ? null : mindPayload(desk, SNAPSHOT)} />;
 }

@@ -107,6 +107,7 @@
   overflow-x: auto;
   list-style: none;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-page);
   scrollbar-width: none;
 }
 
@@ -179,6 +180,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+
+/* the stamp stays on one line beside the identity, it never wraps under it */
+.mind-main .v2-identity { flex-wrap: wrap; row-gap: 6px; }
+.mind-main .v2-identity-age { white-space: nowrap; }
 
 /* ---------- filter + stream ---------- */
 

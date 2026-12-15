@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { V2Nav } from '../tide/nav';
 import { pacific } from '../tide/text';
 
 import { MindFilters } from './MindFilters';
-import { filterCounts, filterKeys, type MindItem, type MindModel, type ThesisCard } from './model';
+import { filterCounts, filterKeys, type MindItem, type MindModel, type ThesisCard } from './filters';
 
 const GLYPH = {
   killed: '✕',
@@ -153,7 +154,7 @@ function Thesis({ card }: { readonly card: ThesisCard }) {
   );
 }
 
-export function Mind({ model, steward }: { readonly model: MindModel; readonly steward: string }) {
+export function Mind({ model, steward, status }: { readonly model: MindModel; readonly steward: string; readonly status?: ReactNode }) {
   const counts = filterCounts(model.items);
   const groups: { month: string; items: MindItem[] }[] = [];
   for (const item of model.items) {
@@ -172,7 +173,7 @@ export function Mind({ model, steward }: { readonly model: MindModel; readonly s
           <span>Mind</span>
           <span className="v2-dot" aria-hidden="true" />
           <span>{steward}</span>
-          <span className="v2-identity-age">as of {pacific(model.generatedAt)}</span>
+          <span className="v2-identity-age">as of {pacific(model.generatedAt)}{status}</span>
         </header>
         <h1 className="mind-title-big">What I believe, what I tested, what I learned.</h1>
         <p className="mind-lead">Every line below is a stored row. Most ideas die here, and that is the point: nothing trades until it beats the baseline on data it has never seen.</p>

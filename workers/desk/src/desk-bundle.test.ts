@@ -36,9 +36,12 @@ describe('public desk worker bundle', () => {
     const gzip = gzipSync(Buffer.from(js)).byteLength;
     expect(js).not.toContain(HEBREW_STRING_LABEL);
     expect(js).not.toContain('\\u05de\\u05d7\\u05e8\\u05d5\\u05d6\\u05ea');
-    // Locales put gzip near 85 KiB. Without them the script stays under 57 KiB.
+    // Locales put gzip near 85 KiB on the 2026-10-01 script. Without them it stayed under 57 KiB.
     // The sector-gap age sentence and the resolved-test disposition line live in this bundle.
-    expect(gzip).toBeLessThan(57_000);
+    // WATERLINE v2 (2026-12-14): /api/desk/v2/* adds the shared lib/desk-v2 projection (~21 KiB gzip).
+    // The stored fixtures it overlays are read from assets, not bundled. Still well under the
+    // 109 KiB script that caused the 1102s.
+    expect(gzip).toBeLessThan(82_000);
     expect(js.length).toBeGreaterThan(20_000);
   });
 });

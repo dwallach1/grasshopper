@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 
 import type { WaterlineInput } from '../../../lib/desk-v2/types';
-import { drawWaterline2d } from '../../../lib/waterline/canvas2d';
 import { layout as layoutOf, type WaterlineLayout } from '../../../lib/waterline/layout';
 import { createWaterlineGl, type Ripple, type WaterlineGl } from '../../../lib/waterline/renderer';
 
 import { A11yTable } from './A11yTable';
 import { Labels } from './Labels';
 import styles from './waterline.module.css';
+import { WaterlineSvg } from './WaterlineSvg';
 
 export type WaterlineHandle = {
   /** 0 home → 1 full Tide (WS5). */
@@ -37,8 +37,8 @@ export type WaterlineProps = {
 };
 
 const IDLE_STOP_MS = 20_000;
-/** Focus ring around the tip bead (bible §10: 2px lumen ring on the filament and its label). */
-const FOCUS_RING = 18;
+/** Focus capsule around the whole filament, tip to line (bible §10: 2px ring on the filament and its label). */
+const FOCUS_PAD = 9;
 const FRAME_MS = 1000 / 30;
 
 function reducedMotion(): boolean {
@@ -62,7 +62,9 @@ export function Waterline({
   const clockRef = useRef(0);
   const kickRef = useRef<() => void>(() => undefined);
   const [width, setWidth] = useState(initialWidth);
-  const [mode, setMode] = useState<'pending' | 'webgl' | 'canvas'>('pending');
+  // pending: the SVG first paint while WebGL starts. svg: reduced motion or no WebGL2, the SVG is the instrument.
+  const [mode, setMode] = useState<'pending' | 'webgl' | 'svg'>('pending');
+  const [painted, setPainted] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
   const [gamut, setGamut] = useState<'p3' | 'srgb'>('srgb');
 
@@ -102,18 +104,19 @@ export function Waterline({
     return () => observer.disconnect();
   }, []);
 
-  // pick a renderer once
+  // pick a renderer once: reduced motion and still frames stay SVG (no shader, no breath)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
-    const gl = renderer === 'canvas' ? null : createWaterlineGl(canvas);
+    const svgOnly = renderer === 'canvas' || reducedMotion();
+    const gl = svgOnly ? null : createWaterlineGl(canvas);
     glRef.current = gl;
-    setMode(gl === null ? 'canvas' : 'webgl');
+    setMode(gl === null ? 'svg' : 'webgl');
     setGamut(gl?.p3 === true ? 'p3' : 'srgb');
     const lost = (event: Event) => {
       event.preventDefault();
       glRef.current = null;
-      setMode('canvas');
+      setMode('svg');
     };
     canvas.addEventListener('webglcontextlost', lost);
     return () => {
@@ -123,34 +126,29 @@ export function Waterline({
     };
   }, [renderer]);
 
-  // a 2D fallback needs a fresh canvas: a canvas that gave out a webgl2 context cannot give 2d
-  const fallbackRef = useRef<HTMLCanvasElement | null>(null);
-
+  const paintedRef = useRef(false);
   const paint = useCallback(
     (time: number, breath: number) => {
       const current = modelRef.current;
       const dpr = Math.min(globalThis.devicePixelRatio || 1, 3);
       const gl = glRef.current;
-      if (gl !== null && canvasRef.current !== null) {
-        gl.setModel(current);
-        gl.resize(current.width, current.sceneHeight, dpr);
-        gl.draw({ time, breath, tide: tideRef.current });
-        return;
+      if (gl === null || canvasRef.current === null) return;
+      gl.setModel(current);
+      gl.resize(current.width, current.sceneHeight, dpr);
+      gl.draw({ time, breath, tide: tideRef.current });
+      if (!paintedRef.current) {
+        paintedRef.current = true;
+        // hand over from the SVG on the next frame, once the shader's pixels are on screen
+        requestAnimationFrame(() => setPainted(true));
       }
-      const fallback = fallbackRef.current;
-      if (fallback === null) return;
-      fallback.width = Math.round(current.width * dpr);
-      fallback.height = Math.round(current.sceneHeight * dpr);
-      const ctx = fallback.getContext('2d');
-      if (ctx !== null) drawWaterline2d(ctx, current, dpr);
     },
     [],
   );
 
   // frame loop: on demand, 30 fps while anything breathes, stop after 20 s idle or when hidden
   useEffect(() => {
-    if (mode === 'pending') return;
-    const calm = still || reducedMotion() || mode === 'canvas';
+    if (mode !== 'webgl') return;
+    const calm = still || reducedMotion();
     const breathing = modelRef.current.slots.some((slot) => slot.breathes);
     let raf = 0;
     let last = 0;
@@ -197,6 +195,16 @@ export function Waterline({
     kickRef.current();
   }, [model]);
 
+  // a tap anywhere in the picture picks the nearest filament (within half a pitch)
+  const onPick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (onSelect === undefined || model.slots.length === 0) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    let best = model.slots[0];
+    for (const slot of model.slots) if (best === undefined || Math.abs(slot.x - x) < Math.abs(best.x - x)) best = slot;
+    if (best !== undefined && Math.abs(best.x - x) <= model.pitch / 2) onSelect(best.symbol);
+  };
+
   const onKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const count = model.slots.length;
     if (count === 0) return;
@@ -218,7 +226,8 @@ export function Waterline({
       ref={boxRef}
       className={className === undefined ? styles.root : styles.root + ' ' + className}
       style={{ height: model.height }}
-      data-waterline-renderer={mode}
+      data-waterline-renderer={mode === 'svg' ? 'svg' : mode}
+      data-waterline-painted={painted ? 'true' : 'false'}
       data-waterline-gamut={gamut}
     >
       <div
@@ -227,36 +236,34 @@ export function Waterline({
         aria-label={model.summary}
         tabIndex={0}
         onKeyDown={onKey}
+        onFocus={() => setFocus((at) => (at === null && model.slots.length > 0 ? 0 : at))}
         onBlur={() => setFocus(null)}
+        onClick={onPick}
+        data-focus-slot={focus === null ? undefined : 'true'}
         style={{ height: model.sceneHeight }}
       >
+        <div className={styles.svg} data-hidden={mode === 'webgl' && painted ? 'true' : undefined}>
+          <WaterlineSvg model={model} />
+        </div>
         <canvas
           ref={canvasRef}
           className={styles.canvas}
-          style={{ height: model.sceneHeight, visibility: mode === 'canvas' ? 'hidden' : 'visible' }}
+          style={{ height: model.sceneHeight, visibility: mode === 'svg' ? 'hidden' : 'visible', opacity: mode === 'webgl' && painted ? 1 : 0 }}
           aria-hidden="true"
         />
-        {mode === 'canvas' ? (
-          <canvas
-            ref={(node) => {
-              fallbackRef.current = node;
-              if (node !== null) paint(0, 0);
-            }}
-            className={styles.canvas}
-            style={{ height: model.sceneHeight }}
-            aria-hidden="true"
-          />
-        ) : null}
-        {model.slots.map((slot) =>
-          focus === slot.index ? (
+        {model.slots.map((slot) => {
+          if (focus !== slot.index) return null;
+          const top = Math.min(model.lineY - slot.tip, model.lineY) - FOCUS_PAD;
+          const height = Math.abs(slot.tip) + FOCUS_PAD * 2;
+          return (
             <span
               key={slot.symbol}
               className={styles.focus}
-              style={{ left: slot.x - FOCUS_RING / 2, top: model.lineY - slot.tip - FOCUS_RING / 2 }}
+              style={{ left: slot.x - FOCUS_PAD, top, width: FOCUS_PAD * 2, height }}
               aria-hidden="true"
             />
-          ) : null,
-        )}
+          );
+        })}
       </div>
       <Labels model={model} focus={focus} onSelect={onSelect} />
       <A11yTable model={model} />

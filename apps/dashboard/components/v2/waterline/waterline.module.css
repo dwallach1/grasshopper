@@ -20,8 +20,13 @@
   outline: none;
 }
 
-.figure:focus-visible {
+.figure:focus-visible:not([data-focus-slot]) {
   box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.12);
+}
+
+/* the slot capsule is the focus indicator; no second rectangle around the whole sea */
+.figure[data-focus-slot]:focus-visible {
+  outline: none;
 }
 
 .canvas {
@@ -29,15 +34,35 @@
   inset: 0 0 auto 0;
   width: 100%;
   display: block;
+  transition: opacity 420ms ease;
+}
+
+.svg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  transition: opacity 420ms ease;
+}
+
+.svg[data-hidden='true'] {
+  opacity: 0;
+}
+
+.svg :global(.wl-svg) {
+  display: block;
 }
 
 .focus {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--wl-focus);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--wl-focus), 0 0 0 4px oklch(0.92 0.03 240 / 0.12);
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas,
+  .svg {
+    transition: none;
+  }
 }
 
 .labels {

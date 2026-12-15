@@ -15,11 +15,10 @@ const mono = localFont({
 
 export const metadata = { title: 'Waterline lab' };
 
-type LabSearch = Promise<{ r?: string; still?: string }>;
+export const dynamic = 'force-static';
 
 /** Dev page: the Waterline on the real 2026-12-14 snapshot. Not linked from the product. */
-export default async function WaterlineLab({ searchParams }: { searchParams: LabSearch }) {
-  const search = await searchParams;
+export default function WaterlineLab() {
   const parsed = parseDeskText(JSON.stringify(fixture));
   const lots = parsed.ok ? waterlineOf(buildLots(parsed.bundle)) : [];
   const generated = parsed.ok ? parsed.bundle.generatedAt : null;
@@ -28,8 +27,6 @@ export default async function WaterlineLab({ searchParams }: { searchParams: Lab
       <LabClient
         lots={lots}
         generatedAt={generated}
-        renderer={search.r === 'canvas' ? 'canvas' : 'auto'}
-        still={search.still === '1'}
         reason={parsed.ok ? null : parsed.reason}
       />
     </main>

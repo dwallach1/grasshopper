@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 
 import { isPublicDesk, publicDeskOrigin } from '../lib/desk-mode';
-import { SensePresence } from '../lib/sense/sense-presence';
+import { SensePresenceLazy } from '../lib/sense/sense-presence-lazy';
 import './globals.css';
 
 const publicOrigin = publicDeskOrigin();
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body>
-        <SensePresence />
+        <SensePresenceLazy />
         {publicDesk ? (
           <>
             <div className="edge-top" aria-hidden="true" />

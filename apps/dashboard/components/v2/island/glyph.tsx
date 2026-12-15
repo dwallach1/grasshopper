@@ -2,18 +2,20 @@ import type { IslandGlyph } from '../../../lib/desk-v2/types';
 
 /**
  * 7×7 dot-matrix status marks (bible §3.3). Each one is a picture of the state,
- * not a letter: near is a bead resting just over the waterline, closed is a sun
- * under the horizon, open is a sun above it.
+ * not a letter. No mark is a lone dot over a bar: at 14 px that reads as "i".
+ * Near is a bead sitting on the waterline, open is a sun rising with rays,
+ * closed is a sun set under the horizon, breach is a bead pushed through a
+ * broken line.
  */
 const MATRIX = {
-  near: ['0000000', '0011100', '0111110', '0011100', '0000000', '1111111', '0000000'],
-  closed: ['0000000', '0000000', '0000000', '0000000', '0011100', '1111111', '0000000'],
-  open: ['0011100', '0111110', '0111110', '0011100', '0000000', '1111111', '0000000'],
+  near: ['0000000', '0000000', '0000000', '0011100', '0011100', '1111111', '0000000'],
+  closed: ['0000000', '0000000', '0000000', '1111111', '0111110', '0011100', '0000000'],
+  open: ['0001000', '0100010', '0000000', '0011100', '0111110', '1111111', '0000000'],
   working: ['0000000', '1110111', '1000001', '1000001', '1000001', '1110111', '0000000'],
   earnings: ['0001000', '0011100', '0111110', '1111111', '0111110', '0011100', '0001000'],
   stale: ['1111111', '0100010', '0010100', '0001000', '0010100', '0100010', '1111111'],
   rule: ['0001000', '0010100', '0010100', '0100010', '0100010', '1111111', '0000000'],
-  breach: ['0000000', '0000000', '1111111', '0000000', '0011100', '0111110', '0011100'],
+  breach: ['0000000', '0000000', '1100011', '0011100', '0011100', '0000000', '0000000'],
 } satisfies Record<IslandGlyph, readonly string[]>;
 
 export function StatusGlyph({ kind }: { kind: IslandGlyph }) {

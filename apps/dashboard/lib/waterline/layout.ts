@@ -143,7 +143,10 @@ type Grid = { rows: number; pad: number; pitch: number; labelWidth: number };
 function gridFor(count: number, width: number, minLabel: number): Grid {
   for (let rows = 1; rows <= 6; rows += 1) {
     const span = rows > 1 ? rows - 1 : 0;
-    const pad = EDGE + (span * (width - 2 * EDGE)) / (2 * (count + span));
+    // An empty book has count 0 and span 0: 0/0 made pad NaN, so every row test failed and the
+    // grid fell through to six rows, which shrank the scene. An empty grid is one row.
+    const share = count + span === 0 ? 0 : (span * (width - 2 * EDGE)) / (2 * (count + span));
+    const pad = EDGE + share;
     const pitch = (width - 2 * pad) / Math.max(count, 1);
     const labelWidth = Math.min(rows * pitch - LABEL_GAP, Math.max(minLabel, pitch - LABEL_GAP));
     if (labelWidth >= minLabel || rows === 6) return { rows, pad, pitch, labelWidth };
@@ -151,6 +154,9 @@ function gridFor(count: number, width: number, minLabel: number): Grid {
   const pitch = (width - 2 * EDGE) / Math.max(count, 1);
   return { rows: 6, pad: EDGE, pitch, labelWidth: pitch };
 }
+
+/** Symbol, distance, gate. */
+export const RESERVED_LABEL_LINES = 3;
 
 export function labelLines(strand: WaterlineStrand): number {
   return strand.gateDays === null ? 2 : 3;
@@ -165,7 +171,9 @@ export function layout(input: WaterlineInput, box: WaterlineBox): WaterlineLayou
 
   const minLabel = kept.reduce((most, strand) => Math.max(most, labelCharacters(strand) * LABEL_CHAR_PX + LABEL_PAD), 0);
   const grid = gridFor(count, width, minLabel);
-  const lines = kept.reduce((most, strand) => Math.max(most, labelLines(strand)), 2);
+  // Every row reserves the gate line, whether or not a lot has a gate today, so the horizon
+  // sits at the same height for an empty book, a book without earnings, and a full one.
+  const lines = RESERVED_LABEL_LINES;
   const labelRowHeight = lines * LABEL_LINE_PX + 6;
   const labelBlock = grid.rows * labelRowHeight;
 

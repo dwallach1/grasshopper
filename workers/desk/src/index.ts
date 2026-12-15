@@ -1,5 +1,6 @@
 import { DESK_API_HEADERS, handleDeskApi } from './desk-api';
 import { errorFields, warmDeskBundleIfSession } from './desk-live';
+import { isV2PagePath, serveV2Page } from './v2-pages';
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
@@ -18,6 +19,10 @@ export default {
       || path === '/runs'
       || path === '/learnings'
       || path === '/mates';
+
+    if (!workerFirst && isV2PagePath(path)) {
+      return serveV2Page(request, env.ASSETS);
+    }
 
     if (!workerFirst) {
       return env.ASSETS.fetch(request);
