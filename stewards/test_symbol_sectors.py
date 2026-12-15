@@ -105,12 +105,16 @@ class SymbolSectors(unittest.TestCase):
                 return {"ok": True, "symbol": payload["symbol"], "theme_id": "sector_utilities"}
             raise AssertionError(fn)
 
-        report = mod.populate(caller, None, dry_run=False)
+        def sectors(symbol):
+            if symbol == "NONE":
+                return None
+            raise AssertionError(symbol)
+
+        report = mod.populate(caller, None, dry_run=False, sectors=sectors)
         self.assertFalse(report["ok"])
-        self.assertTrue(report["degraded"])
-        self.assertIn("FINANCIAL_DATASETS_API_KEY is not set", report["note"])
+        self.assertIn("no cik", report["retry"][0]["error"])
+        self.assertEqual(report["retry"][0]["symbol"], "NONE")
         self.assertNotIn("NONE", {row["symbol"] for row in report["wrote"]})
-        self.assertEqual(report["retry"], ["NONE"])
         self.assertEqual(report["wrote"][0]["symbol"], "FIXT")
         self.assertEqual(report["wrote"][0]["via"], "vault")
         self.assertEqual(report["wrote"][0]["theme_id"], "sector_utilities")
@@ -196,24 +200,22 @@ class SymbolSectors(unittest.TestCase):
                 return {"ok": True, "symbol": payload["symbol"], "theme_id": "sector_producer_manufacturing"}
             raise AssertionError(fn)
 
-        def fetch(symbol, api_key):
+        def sectors(symbol):
             if symbol == "AMAT":
                 return {
                     "symbol": "AMAT",
                     "sector": "Producer Manufacturing",
                     "industry": "Industrial Machinery",
-                    "source": mod.SOURCE,
+                    "source": mod.EDGAR_SOURCE,
                 }
-            raise mod.CreditExhausted("financial datasets prepaid balance exhausted (HTTP 402)")
+            raise mod.SourceError("sec submissions HTTP 503")
 
-        mod.fetch_facts = fetch
-        report = mod.populate(caller, "test-key")
-        self.assertTrue(report["ok"])
-        self.assertEqual(report["skip"], "financialdatasets_credit_exhausted")
-        self.assertIn("402", report["skip_reason"])
-        self.assertEqual(report["unfetched"], ["KKR"])
-        self.assertEqual(report["retry"], [])
+        report = mod.populate(caller, None, sectors=sectors)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["retry"][0]["symbol"], "KKR")
+        self.assertIn("503", report["retry"][0]["error"])
         self.assertEqual([row["symbol"] for row in upserts], ["AMAT"])
+        self.assertEqual(upserts[0]["source"], "sec_edgar_sic")
         self.assertIn("robinhood_fundamentals", PATH.read_text())
         self.assertIn("upsert_symbol_sector", PATH.read_text().split('"""', 2)[1])
 

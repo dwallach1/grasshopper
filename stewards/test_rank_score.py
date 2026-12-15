@@ -84,6 +84,30 @@ class RankScore(unittest.TestCase):
         self.assertFalse(out["rows"][0]["shadow"]["live"])
         self.assertIn("shadow_score=", out["reason"])
         self.assertIn("does not change this order", out["reason"])
+        import os
+        os.environ["QUANTANAMO_RANK_RULE"] = "shadow"
+        try:
+            flagged = sheet.rank_document({
+                "get_earnings_calendar": {
+                    "data": {"results": [
+                        {"symbol": "LOWQ", "eps": {"estimate": "1"}, "report": {"date": "2026-11-13", "timing": "pm"}},
+                        {"symbol": "HIGHQ", "eps": {"estimate": "1"}, "report": {"date": "2026-11-13", "timing": "pm"}},
+                    ]},
+                },
+                "get_earnings_results": {
+                    "LOWQ": {"data": {"results": [
+                        {"symbol": "LOWQ", "eps": {"actual": "0.1", "estimate": "1"}, "report": {"date": f"2025-0{i}-15", "timing": "pm"}}
+                        for i in range(1, 7)
+                    ]}},
+                    "HIGHQ": {"data": {"results": [
+                        {"symbol": "HIGHQ", "eps": {"actual": "2", "estimate": "1"}, "report": {"date": f"2025-0{i}-15", "timing": "pm"}}
+                        for i in range(1, 7)
+                    ]}},
+                },
+            })
+        finally:
+            os.environ.pop("QUANTANAMO_RANK_RULE", None)
+        self.assertEqual(flagged["rows"][0]["symbol"], "HIGHQ")
 
     def test_saved_robinhood_replay_stays_shadow(self) -> None:
         # The bars are the 2026-12-15 Robinhood pull. This checks the replay, not a promotion.

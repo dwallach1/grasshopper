@@ -188,7 +188,7 @@ class StewardScripts(unittest.TestCase):
         self.assertIn("def record_decision_mark(", (HERE / "oddsborne" / "steward_rpc.py").read_text())
         qnt = (HERE / "quantanamo" / "pass_marks.py").read_text()
         for needle in ('"steward_pending_decision_marks"', '"steward_record_decision_mark"',
-                       "financialdatasets_prices_day", "financialdatasets_prices_snapshot",
+                       "yahoo_chart_1d", "sip-list-exchange-close",
                        "no_price_reason", "NO_PRICE_GRACE", "QUANTANAMO_PASS_MARKS", "def sweep_quietly"):
             self.assertIn(needle, qnt, needle)
         # Reading the provider's filled-in flag is a refusal, not a manufactured price.
@@ -233,7 +233,7 @@ class StewardScripts(unittest.TestCase):
             {"ticker": "OTHER", "time": "2026-10-12", "open": 1, "close": 99, "volume": 100},
         ], horizon, later, "AAA")
         self.assertEqual(mark["price"], Decimal("12.5"))
-        self.assertEqual(mark["source"], "financialdatasets_prices_day")
+        self.assertEqual(mark["source"], "yahoo_chart_1d")
         self.assertEqual(mod.iso_z(mark["observed_at"]), "2026-10-12T20:00:00Z")
         self.assertEqual(mark["meta"]["field"], "close")
         early = mod.session_close_at(__import__("datetime").date(2026, 11, 27))
@@ -293,11 +293,11 @@ class StewardScripts(unittest.TestCase):
         self.assertNotIn("price", args)
         self.assertIn("no_price_reason", args)
         with mock.patch.object(mod, "load_daily", return_value={"none": "no bar"}), \
-             mock.patch.object(mod, "load_snapshot", return_value=snap):
+             mock.patch.object(mod, "load_snapshot", side_effect=AssertionError("a live quote is not the close")):
             late = mod.price_pass(row, "k", horizon + mod.NO_PRICE_GRACE + timedelta(minutes=1))
-        self.assertEqual(late["action"], "retry")
+        self.assertEqual(late["action"], "no_price")
         self.assertNotIn("price", late)
-        self.assertIn("live snapshot", late["why"])
+        self.assertIn("yahoo chart", late["reason"])
         official = {
             "data": {"results": [{
                 "symbol": "AAA",

@@ -81,6 +81,10 @@ else
     "$here/quantanamo/exit_ratchet.py:$box/quantanamo/exit_ratchet.py"
     "$here/quantanamo/size_mirror.py:$box/quantanamo/size_mirror.py"
     "$here/quantanamo/symbol_sectors.py:$box/quantanamo/symbol_sectors.py"
+    "$here/quantanamo/rule_flags.py:$box/quantanamo/rule_flags.py"
+    "$here/quantanamo/data/__init__.py:$box/quantanamo/data/__init__.py"
+    "$here/quantanamo/data/http_cache.py:$box/quantanamo/data/http_cache.py"
+    "$here/quantanamo/data/vendors.py:$box/quantanamo/data/vendors.py"
     "$here/quantanamo/steward_rpc.py:$box/quantanamo/steward_rpc.py"
     "$here/quantanamo/requirements.txt:$box/quantanamo/requirements.txt"
   )

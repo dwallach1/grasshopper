@@ -10,6 +10,9 @@
 
 export const FACTS_URL = 'https://api.financialdatasets.ai/company/facts';
 export const SOURCE = 'financialdatasets_company_facts';
+export const EDGAR_SOURCE = 'sec_edgar_sic';
+export const SEC_TICKERS = 'https://www.sec.gov/files/company_tickers.json';
+export const SEC_USER_AGENT = 'Grasshopper QUANTANAMO research (quantanamo-research@example.com)';
 export const DEFAULT_LIMIT = 40;
 const TIMEOUT_MS = 20_000;
 
@@ -46,7 +49,7 @@ export type SectorArgs = {
   symbol: string;
   sector: string | null;
   industry: string | null;
-  source: typeof SOURCE;
+  source: typeof SOURCE | typeof EDGAR_SOURCE;
 };
 
 export type LedgerCaller = (
@@ -175,11 +178,68 @@ function capOf(limit: number | undefined): number {
   return DEFAULT_LIMIT;
 }
 
+async function fillFromEdgar(
+  symbols: string[],
+  fetchImpl: FetchImpl,
+  wrote: Array<Record<string, unknown>>,
+  skipped: string[],
+  retried: Array<{ symbol: string; error: string }>,
+  caller: LedgerCaller,
+): Promise<FillReport> {
+  const headers = { 'user-agent': SEC_USER_AGENT, accept: 'application/json' };
+  let tickers = new Map<string, number>();
+  try {
+    const response = await fetchImpl(SEC_TICKERS, { method: 'GET', headers });
+    if (!response.ok) throw new SourceError(`sec tickers HTTP ${response.status}`);
+    const body = await response.json() as Record<string, { ticker?: string; cik_str?: number }>;
+    for (const row of Object.values(body)) {
+      if (row && row.ticker && row.cik_str) tickers.set(String(row.ticker).toUpperCase(), Number(row.cik_str));
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 200) : 'sec tickers failed';
+    for (const symbol of symbols) retried.push({ symbol, error: message });
+    return { ok: false, wrote: wrote.length, no_sector: skipped, retry: retried, rows: wrote };
+  }
+  for (const symbol of symbols) {
+    const cik = tickers.get(symbol);
+    if (!cik) {
+      retried.push({ symbol, error: 'sec edgar has no cik for this ticker' });
+      continue;
+    }
+    const url = `https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`;
+    let sector: string | null = null;
+    let industry: string | null = null;
+    try {
+      const response = await fetchImpl(url, { method: 'GET', headers });
+      if (!response.ok) throw new SourceError(`sec submissions HTTP ${response.status}`);
+      const body = await response.json() as { sicDescription?: string; sic?: string };
+      sector = body.sicDescription?.trim() || null;
+      industry = body.sic?.trim() || null;
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 200) : 'sec submissions failed';
+      retried.push({ symbol, error: message });
+      continue;
+    }
+    const args: SectorArgs = { symbol, sector, industry, source: EDGAR_SOURCE };
+    const result = (await caller('upsert_symbol_sector', args)) as Record<string, unknown> | null;
+    wrote.push({ symbol, via: 'edgar', ...(result || {}) });
+    if (!sector || result?.skip_reason === 'no_sector') skipped.push(symbol);
+  }
+  return {
+    ok: retried.length === 0,
+    wrote: wrote.length,
+    no_sector: skipped,
+    retry: retried,
+    rows: wrote,
+  };
+}
+
 export async function fillSymbolSectors(
   caller: LedgerCaller,
   apiKey: string | null,
   options: { limit?: number; fetchImpl?: FetchImpl } = {},
 ): Promise<FillReport> {
+  void apiKey;
   const gaps = rows(await caller('symbol_sector_gaps', {}), 'symbols')
     .map((symbol) => String(symbol).toUpperCase())
     .filter((symbol) => /^[A-Z]{1,5}$/.test(symbol))
@@ -206,57 +266,19 @@ export async function fillSymbolSectors(
     wanted.delete(symbol);
   }
 
-  if (wanted.size > 0 && !apiKey) {
-    return {
-      ok: false,
-      degraded: true,
-      degraded_reason: 'FINANCIAL_DATASETS_API_KEY not set',
-      wrote: wrote.length,
-      no_sector: skipped,
-      retry: [...wanted].sort(),
-      rows: wrote,
-      error: 'FINANCIAL_DATASETS_API_KEY not set',
-      note: 'Sector fill degraded: FINANCIAL_DATASETS_API_KEY is not set. Names already in the vault were written. The rest were not fetched and no sector was guessed.',
-    };
+  if (wanted.size === 0) {
+    return { ok: retried.length === 0, wrote: wrote.length, no_sector: skipped, retry: retried, rows: wrote };
   }
-
-  const pending = [...wanted].sort();
-  let credit: string | null = null;
-  let unfetched: string[] = [];
-  for (let index = 0; index < pending.length; index += 1) {
-    const symbol = pending[index]!;
-    let args: SectorArgs;
-    try {
-      args = await fetchFacts(symbol, apiKey || '', options.fetchImpl);
-    } catch (error) {
-      if (error instanceof CreditExhausted) {
-        credit = error.message.slice(0, 300);
-        unfetched = pending.slice(index);
-        break;
-      }
-      if (error instanceof SourceError) {
-        retried.push({ symbol, error: error.message.slice(0, 200) });
-        continue;
-      }
-      throw error;
-    }
-    const result = (await caller('upsert_symbol_sector', args)) as Record<string, unknown> | null;
-    wrote.push({ symbol, via: 'api', ...(result || {}) });
-    if (result?.skip_reason === 'no_sector') skipped.push(symbol);
-  }
-
-  const report: FillReport = {
-    ok: retried.length === 0,
-    wrote: wrote.length,
-    no_sector: skipped,
-    retry: retried,
-    rows: wrote,
+  const edgar = await fillFromEdgar(
+    [...wanted].sort(),
+    options.fetchImpl ?? fetch,
+    wrote,
+    skipped,
+    retried,
+    caller,
+  );
+  return {
+    ...edgar,
+    note: 'Sectors came from the SEC SIC description. No company-facts request was made.',
   };
-  if (credit) {
-    report.skip = 'financialdatasets_credit_exhausted';
-    report.skip_reason = credit;
-    report.unfetched = unfetched;
-    if (retried.length === 0) report.ok = true;
-  }
-  return report;
 }

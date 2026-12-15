@@ -13,28 +13,22 @@ path. QUANTANAMO_PASS_MARKS=0 turns the sweep off.
 Why: a pass is a ticker QUANTANAMO did not buy, so portfolio_exposure and broker_fills never
 price it, and the resolver leaves the row at resolve_status = no_mark_yet.
 
-Source: Financial Datasets (https://api.financialdatasets.ai), the same provider the knowledge
-worker calls (workers/knowledge/src/financial.ts). Key: FINANCIAL_DATASETS_API_KEY (env, else
-the steward secrets file). Header X-API-KEY. Nothing from the key is printed.
+Source: Yahoo Finance daily chart bars (no key). A Robinhood quote is accepted only when
+its close is the official exchange close. Nothing is interpolated.
 
 For each pass from public.steward_pending_decision_marks (steward=quantanamo; scoreable,
 horizon passed, no mark yet):
-  1. GET /prices?interval=day from the horizon's session date through today. The mark is the
-     close of the first bar whose NYSE session close is at or after horizon_at. The bar's
-     time field is only the session date; observed_at is that session's close (16:00
-     America/New_York, 13:00 on an early close in the NYSE calendar below). A zero-volume
+  1. Yahoo daily chart bars from the horizon session through today. The mark is the close of
+     the first real daily bar whose NYSE session close is at or after horizon_at. observed_at
+     is that session's close (16:00 America/New_York, 13:00 on an early close). A zero-volume
      bar is not a trade. The open is never the mark. A pre-horizon close is not carried forward.
-  2. A horizon mark is the official close of that session, or a later real daily close.
-     A Robinhood quote counts only when close.date is the horizon session, close.source is
+  2. A Robinhood quote counts only when close.date is the horizon session, close.source is
      sip-list-exchange-close, and the close is not a filled-in bar. A last trade, a previous
-     close, a live snapshot, and a 5-minute bar are not that close. The sweep retries instead
-     of writing one. A live snapshot is still read after NO_PRICE_GRACE so a ticker the
-     provider does not list can be flagged; a snapshot that has a price is withheld.
+     close, a live quote, and a 5-minute bar are not written. The sweep retries inside the
+     grace window and flags no_price_reason only when Yahoo has affirmatively no daily close.
   3. public.steward_record_decision_mark writes it (kind=horizon). The database recomputes
      horizon_at and the resolver scores the pass: one share, USD.
-  4. If both sources affirmatively have no price and the horizon is past the grace window,
-     no_price_reason flags the pass unscoreable. A network error, a missing key, an HTTP
-     5xx/429, or a price that is not an official close is never a reason: the pass is retried.
+  4. A network error is never a no_price_reason: the pass is retried.
 """
 from __future__ import annotations
 
@@ -233,7 +227,7 @@ def _intraday_bar(bar: dict) -> bool:
 
 
 def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str | None = None,
-                     source: str = "financialdatasets_prices_day") -> dict:
+                     source: str = "yahoo_chart_1d") -> dict:
     """Earliest real daily close at or after the horizon. Zero-volume bars are not trades."""
     found = []
     skipped_zero = 0
@@ -280,8 +274,8 @@ def select_daily_mark(bars: list, horizon: datetime, now: datetime, ticker: str 
                 "field": "close",
                 "volume": None if vol is None else str(vol),
                 "session_close": iso_z(observed),
-                "provider": "financialdatasets.ai" if source.startswith("financialdatasets") else "robinhood",
-                "endpoint": "/prices" if source.startswith("financialdatasets") else "get_equity_historicals",
+                "provider": "yahoo" if source.startswith("yahoo") else "robinhood",
+                "endpoint": "v8/finance/chart" if source.startswith("yahoo") else "get_equity_historicals",
                 "interval": "day",
                 "writer": "pass_marks",
                 "method": "close of the first daily bar whose NYSE session close is at or after the horizon",
@@ -379,7 +373,7 @@ def official_quote_mark(payload, horizon: datetime, now: datetime, ticker: str |
 
 def choose_horizon_mark(*, horizon: datetime, now: datetime, ticker: str | None = None,
                         daily_bars=None, quote=None, intraday_bars=None,
-                        daily_source: str = "financialdatasets_prices_day") -> dict:
+                        daily_source: str = "yahoo_chart_1d") -> dict:
     """One horizon mark, or a retry. Intraday bars never become the mark."""
     notes = []
     if intraday_bars:
@@ -407,30 +401,27 @@ def _prices_of(body) -> list:
     raise SourceError("financial datasets prices response has no prices array")
 
 
-def load_daily(ticker: str, horizon: datetime, now: datetime, api_key: str) -> dict:
-    """Daily closes from Financial Datasets, or {'none': reason}. Raises SourceError on a transport failure."""
-    start = horizon.astimezone(ET).date().isoformat()
-    end = now.astimezone(ET).date().isoformat()
-    url, params = PRICES, {"ticker": ticker, "interval": "day", "start_date": start, "end_date": end}
-    bars: list = []
-    headers = _headers(api_key)
-    for _ in range(PAGE_CAP):
-        r = _get(url, params=params, headers=headers)
-        if r.status_code == 404:
-            return {"none": f"financial datasets does not list {ticker}"}
-        if r.status_code != 200:
-            _status_error("financial datasets prices", r.status_code, r.text)
-            raise SourceError(f"financial datasets prices HTTP {r.status_code}: {r.text[:200]}")
-        body = r.json(parse_float=Decimal) or {}
-        bars.extend(_prices_of(body))
-        nxt = body.get("next_page_url") if isinstance(body, dict) else None
-        if not nxt:
-            return select_daily_mark(bars, horizon, now, ticker)
-        nxt = str(nxt)
-        if not nxt.startswith("https://api.financialdatasets.ai/"):
-            raise SourceError("financial datasets next_page_url is not on api.financialdatasets.ai")
-        url, params = nxt, None
-    raise SourceError("financial datasets prices still had another page after the page cap")
+def load_daily(ticker: str, horizon: datetime, now: datetime, api_key: str | None = None) -> dict:
+    """Daily closes from Yahoo's chart API. A missing bar stays missing. The key is ignored."""
+    del api_key
+    data = Path(__file__).resolve().parent / "data"
+    if str(data) not in sys.path:
+        sys.path.insert(0, str(data))
+    from vendors import yahoo_daily
+    start = horizon.astimezone(ET).date() - timedelta(days=10)
+    end = now.astimezone(ET).date() + timedelta(days=1)
+    cache = Path(__file__).resolve().parent / "research" / "cache"
+    try:
+        rows = yahoo_daily(cache, ticker, start, end)
+    except Exception as exc:
+        raise SourceError(f"yahoo chart: {type(exc).__name__}: {str(exc)[:200]}") from None
+    bars = [
+        {"symbol": row["symbol"], "time": row["day"], "close": row["close"], "volume": row.get("volume")}
+        for row in rows
+    ]
+    if not bars:
+        return {"none": f"yahoo chart has no daily close for {ticker}"}
+    return select_daily_mark(bars, horizon, now, ticker, source="yahoo_chart_1d")
 
 
 def _snapshot_time(snap: dict) -> datetime | None:
@@ -515,38 +506,20 @@ def price_pass(p: dict, api_key: str | None, now: datetime) -> dict:
         if str(p.get("instrument") or "").strip().upper() == "EQUITY":
             return {"action": "error", "error": "pending row instrument is EQUITY and meta.symbol is empty"}
         return {"action": "error", "error": "pending row missing instrument or horizon_at"}
-    if not api_key:
-        return {"action": "retry", "errors": ["financialdatasets: FINANCIAL_DATASETS_API_KEY not set"]}
     try:
         daily = load_daily(ticker, horizon, now, api_key)
     except SourceError as e:
-        return {"action": "retry", "errors": [f"financialdatasets prices: {e}"]}
+        return {"action": "retry", "errors": [f"yahoo chart: {e}"]}
     if "price" in daily:
         daily["meta"] = {**daily["meta"], "lag_seconds_after_horizon": int((daily["observed_at"] - horizon).total_seconds())}
         return {"action": "mark", **daily}
     if now - horizon < NO_PRICE_GRACE:
-        return {"action": "retry", "empty": {"financialdatasets_prices_day": daily["none"]}, "why": "inside the 18h grace"}
-    try:
-        snap = load_snapshot(ticker, horizon, now, api_key)
-    except SourceError as e:
-        return {"action": "retry", "errors": [f"financialdatasets snapshot: {e}"],
-                "empty": {"financialdatasets_prices_day": daily["none"]}}
-    if "price" in snap:
-        # Insert-once. A live quote is not the exchange close, so it is not written.
-        return {
-            "action": "retry",
-            "why": "official exchange close is not published; a live snapshot is not a horizon mark",
-            "empty": {
-                "financialdatasets_prices_day": daily["none"],
-                "financialdatasets_prices_snapshot": "withheld live quote",
-            },
-        }
-    if snap.get("retry"):
-        return {"action": "retry", "empty": {"financialdatasets_prices_day": daily["none"],
-                                              "financialdatasets_prices_snapshot": snap["none"]}}
-    return {"action": "no_price",
-            "reason": f"financialdatasets prices: {daily['none']}; financialdatasets snapshot: {snap['none']}",
-            "detail": {"financialdatasets_prices_day": daily["none"], "financialdatasets_prices_snapshot": snap["none"]}}
+        return {"action": "retry", "empty": {"yahoo_chart_1d": daily["none"]}, "why": "inside the 18h grace"}
+    return {
+        "action": "no_price",
+        "reason": f"yahoo chart: {daily['none']}",
+        "detail": {"yahoo_chart_1d": daily["none"]},
+    }
 
 
 def record_args(decision_id: str, got: dict) -> dict:
@@ -619,7 +592,7 @@ def select_payload(doc: dict) -> dict:
     if horizon is None or now is None:
         raise ValueError("horizon_at and now are required")
     ticker = str(doc.get("ticker") or doc.get("symbol") or "").strip().upper() or None
-    daily_source = str(doc.get("daily_source") or "financialdatasets_prices_day")
+    daily_source = str(doc.get("daily_source") or "yahoo_chart_1d")
     got = choose_horizon_mark(
         horizon=horizon,
         now=now,

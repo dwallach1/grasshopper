@@ -51,6 +51,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 import rank_score
+from rule_flags import rank_rule
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -731,15 +732,25 @@ def rank_events(events: list[dict], doc: dict, *, beats_n: int, known: set[str] 
             market_bars=market,
             implied_rows=_implied_rows(doc, symbol),
         )
-    rows.sort(key=lambda row: (
-        0 if row["flags"]["beat_history_6of6"] else 1,
-        0 if row["label"] != "no_history" else 1,
-        -row["_sort_beats"],
-        0 if row["flags"]["crash_dump_am"] else 1,
-        0 if row["flags"]["quality_drawdown"] else 1,
-        row["report_date"],
-        row["symbol"],
-    ))
+    if rank_rule() == "shadow":
+        def shadow_key(row: dict) -> tuple:
+            score = (row.get("shadow") or {}).get("score")
+            try:
+                value = Decimal(score) if score is not None else Decimal("-999")
+            except Exception:
+                value = Decimal("-999")
+            return (-value, row["symbol"])
+        rows.sort(key=shadow_key)
+    else:
+        rows.sort(key=lambda row: (
+            0 if row["flags"]["beat_history_6of6"] else 1,
+            0 if row["label"] != "no_history" else 1,
+            -row["_sort_beats"],
+            0 if row["flags"]["crash_dump_am"] else 1,
+            0 if row["flags"]["quality_drawdown"] else 1,
+            row["report_date"],
+            row["symbol"],
+        ))
     for row in rows:
         row.pop("_sort_beats", None)
         row.pop("_flag_name", None)

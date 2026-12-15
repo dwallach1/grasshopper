@@ -12,7 +12,7 @@ python3 stewards/quantanamo/line_watch.py judge payload.json
 
 `payload.json` carries `lots` (`id`, `symbol`, `invalidation_price`, `opened_at`), `last_poll_at`, `now`, and `bars` / `last_trades` / `session_lows` keyed by symbol. Prices are strings. `judge` prints the run notes and exits 0.
 
-`exit_ratchet.py` replays a different path (line to cost at +8%, trail at 93% of the high from +12%, sell half at +20%). It is shadow. It does not change a lot's line and it does not place an order. `research/SHADOW.md` is the measurement. The 2026-12-15 replay did not promote it.
+`exit_ratchet.py` replays a different path (line to cost at +8%, trail at 93% of the high from +12%, sell half at +20%). It is shadow. It does not change a lot's line and it does not place an order. `research/EVENT_STUDY.md` is the S&P 500 study. The holdout from 2025-07 did not promote the ratchet, so `QUANTANAMO_EXIT_RULE` and `QUANTANAMO_RANK_RULE` stay at the live defaults.
 
 ## Equity pass marks
 
