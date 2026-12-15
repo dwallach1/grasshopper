@@ -87,6 +87,7 @@ export async function loadDesk(accessToken: string): Promise<DeskPayload> {
 export { loadDeskFromRest, REST_FETCH_MS } from './ledger-live';
 import { mapLessonWaits } from './lesson-waits';
 import { mapShadowCandidates } from './shadow-tally';
+import { orreryBundle } from '@quantanamo/contracts/orrery';
 import { mapBenchmarkCloses } from './desk-curve';
 import { mapPaperSignals, withScorecard } from './ledger-live';
 import { mapStewardScorecard, type StewardScorecardPayload } from './steward-scorecard';
@@ -402,7 +403,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       ),
     ]);
 
-    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips, benchmarkRows, paperRows] = await Promise.all([
+    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips, benchmarkRows, paperRows, orreryRows] = await Promise.all([
       loadPredictionMarkets(sql),
       loadMemeCoins(sql),
       loadTeam(sql),
@@ -415,6 +416,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       loadOwedClosedClips(sql),
       loadBenchmarkCloses(sql),
       loadPaperSignals(sql),
+      loadOrrery(sql),
     ]);
     return {
       ...withScorecard(assembleDesk('postgres', decorateDesk(theses, symbols, {
@@ -464,6 +466,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       shadows: mapShadowCandidates(shadows),
       benchmarks: mapBenchmarkCloses(benchmarkRows),
       paper_signals: mapPaperSignals(paperRows),
+      orrery: orreryRows,
       clip_dispositions: mapClipDispositions(clipDispositions),
       owed_closed_clips: mapOwedClosedClips(owedClosedClips),
     };
@@ -541,6 +544,35 @@ async function loadLessonWaits(sql: Sql): Promise<JsonObjectRow[]> {
       order by lesson_id
     `) as Promise<JsonObjectRow[]>;
   }
+}
+
+async function loadOrrery(sql: Sql) {
+  const read = async (label: string, query: Promise<unknown>) => {
+    try {
+      return (await query) as Record<string, unknown>[];
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (isPostgresPermissionDenied(message) || isPostgresUndefinedRelation(message) || /42703/.test(message)) {
+        console.error(JSON.stringify({ event: 'ledger_view_skipped', view: label, error: message }));
+        return null;
+      }
+      throw error;
+    }
+  };
+  const [lotMarks, riskState, riskLog, bookDaily, narration, timeline, letters, paperRules, sessionMarks] = await Promise.all([
+    read('lot_daily_marks', sql`select lot_id::text, symbol, session_date::text, open, high, low, close, prev_close, day_change_pct, distance_to_stop_pct, unrealized_pnl, risk_to_stop, quantity, ratchet_stage, line_price from public.lot_daily_marks order by session_date desc, lot_id desc limit 720`),
+    read('lot_risk_state', sql`select lot_id::text, symbol, ratchet_stage, line_price, line_reason, high_water_price, risk_to_stop_usd, is_earnings_hold, seat_index, changed_at from public.lot_risk_state order by changed_at desc limit 200`),
+    read('lot_risk_state_log', sql`select lot_id::text, session_date::text, symbol, ratchet_stage, line_price, line_reason, high_water_price from public.lot_risk_state_log order by session_date desc limit 200`),
+    read('book_daily_state', sql`select steward, session_date::text, nav, cash, deployed_pct, open_risk, hwm, drawdown_pct, open_lots, realized_pnl_day, spy_close, unit, as_of from public.book_daily_state order by session_date desc limit 400`),
+    read('agent_narration', sql`select id::text, ts, steward, kind, text, symbol, related_ids, refs from public.agent_narration where published order by ts desc limit 240`),
+    read('v_decision_timeline', sql`select kind, action, at, steward, symbol, detail, ref_table, ref_id, lot_id::text, pass_reason, horizon_price, horizon_at, mark_1, mark_5, mark_20 from public.v_decision_timeline order by at desc limit 400`),
+    read('daily_letter', sql`select steward, session_date::text, body, numbers, published_at from public.daily_letter order by session_date desc limit 60`),
+    read('paper_rule_daily', sql`select rule_id, session_date::text, signals_n, paper_return, cumulative_return, holdout_flag from public.paper_rule_daily order by session_date desc limit 400`),
+    read('decision_session_marks', sql`select decision_id::text, sessions, session_date::text, close, observed_at from public.decision_session_marks order by observed_at desc limit 400`),
+  ]);
+  return orreryBundle({
+    lotMarks, riskState, riskLog, bookDaily, narration, timeline, letters, paperRules, sessionMarks,
+  });
 }
 
 async function loadBenchmarkCloses(sql: Sql): Promise<JsonObjectRow[]> {

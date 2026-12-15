@@ -1,4 +1,5 @@
 import { mapBacktestArtifacts } from './backtest-artifacts';
+import type { OrreryBundle } from '@quantanamo/contracts/orrery';
 import { mapBenchmarkCloses } from './desk-curve';
 import { listClosedClipFeedback, mapClipDispositions, mapOwedClosedClips } from './closed-clip-feedback';
 import {
@@ -414,6 +415,7 @@ export type RestDeskBag = {
   earnings?: JsonObjectRow[];
   benchmarks?: JsonObjectRow[];
   paperSignals?: JsonObjectRow[];
+  orrery?: OrreryBundle;
   lessonWaits?: JsonObjectRow[];
   clipDispositions?: JsonObjectRow[];
   owedClosedClips?: JsonObjectRow[];
@@ -470,6 +472,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
 >> & {
   benchmarks?: JsonObjectRow[];
   paperSignals?: JsonObjectRow[];
+  orrery?: OrreryBundle;
 }): DeskPayload {
   const mappedArtifacts = mapBacktestArtifacts(bag.artifacts ?? []);
   const mappedCycles = mapCycles(bag.cycles ?? []);
@@ -531,6 +534,7 @@ export function assemblePublicDeskFromRestBag(bag: Pick<
     ...published,
     benchmarks: mapBenchmarkCloses(bag.benchmarks ?? []),
     paper_signals: mapPaperSignals(bag.paperSignals ?? []),
+    ...(bag.orrery ? { orrery: bag.orrery } : {}),
   };
 }
 
@@ -630,6 +634,7 @@ export function assembleDeskFromRestBag(bag: RestDeskBag): DeskPayload {
     ...built,
     benchmarks: mapBenchmarkCloses(bag.benchmarks ?? []),
     paper_signals: mapPaperSignals(bag.paperSignals ?? []),
+    ...(bag.orrery ? { orrery: bag.orrery } : {}),
   };
 }
 
