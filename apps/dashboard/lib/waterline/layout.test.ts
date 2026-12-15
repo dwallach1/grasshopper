@@ -161,3 +161,18 @@ describe('labels never overlap', () => {
     expect(out.dropped.length).toBe(2);
   });
 });
+
+describe('empty book', () => {
+  test('the horizon sits where a full book puts it, gate or no gate', () => {
+    const box = { width: 393, height: 330 };
+    const strand = (symbol: string, gateDays: number | null) => ({
+      symbol, lotId: symbol, distancePct: 3, prevDistancePct: null, weight: 0.1, stage: 'none' as const,
+      gateDays, earningsSeat: false, costPct: null, lockedProfit: false,
+      provenance: { value: 3, source: null, row_id: null, field: null, observed_at: null, writer: null, missing_reason: null },
+    });
+    const empty = layout([], box);
+    expect(layout([strand('AAA', null)], box).lineY).toBe(empty.lineY);
+    expect(layout([strand('AAA', 12)], box).lineY).toBe(empty.lineY);
+    expect(empty.sceneHeight).toBe(layout([strand('AAA', 12), strand('BBB', null)], box).sceneHeight);
+  });
+});

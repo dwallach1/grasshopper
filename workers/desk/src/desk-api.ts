@@ -16,6 +16,8 @@ import {
   learningPulseSummary,
 } from '../../../apps/dashboard/lib/learning-pulse';
 import type { DeskPayload } from '../../../apps/dashboard/lib/ledger-types';
+import { basesFor, isV2View, projectV2, type V2Bases } from '../../../apps/dashboard/lib/desk-v2/live/project';
+import { asRecord, parseJson, type Row } from '../../../apps/dashboard/lib/desk-v2/live/merge';
 
 import {
   errorFields,
@@ -37,6 +39,8 @@ export const DESK_API_HEADERS = {
 } as const;
 
 export type DeskBindings = {
+  /** Static assets (the Next export). /v2-base/*.json holds the stored v2 fixtures. */
+  ASSETS?: { fetch(input: Request): Promise<Response> };
   DESK_SUPABASE_URL?: string;
   DESK_READER_APIKEY?: string;
   DESK_READER_JWT?: string;
@@ -151,12 +155,72 @@ export async function handleDeskApi(
     return handleLiveGet(request, env, loadLive, ctx);
   }
 
+  if (path.startsWith('/api/desk/v2/')) {
+    if (request.method !== 'GET') return publicError(405, 'Method not allowed');
+    return handleV2Get(request, env, loadLive, path.slice('/api/desk/v2/'.length));
+  }
+
   if (path.startsWith('/api/') || path.startsWith('/internal/')) {
     if (isWriteMethod(request.method)) return publicError(405, 'Method not allowed');
     return publicError(404, 'Not found');
   }
 
   return publicError(404, 'Not found');
+}
+
+const v2BaseCache = new Map<string, Row | null>();
+
+/** Stored v2 fixtures from the assets binding, once per isolate. Missing stays null (the page shows no signal). */
+async function v2Bases(env: DeskBindings, url: URL, names: readonly (keyof V2Bases)[]): Promise<V2Bases> {
+  const out: { -readonly [K in keyof V2Bases]: V2Bases[K] } = { tide: null, mind: null, extras: null };
+  for (const name of names) {
+    if (!v2BaseCache.has(name)) {
+      let row: Row | null = null;
+      try {
+        const res = env.ASSETS ? await env.ASSETS.fetch(new Request(new URL('/v2-base/' + name + '.json', url.origin))) : null;
+        row = res && res.ok ? asRecord(parseJson(await res.text()) ?? undefined) : null;
+      } catch {
+        row = null;
+      }
+      if (row !== null) v2BaseCache.set(name, row);
+      out[name] = row;
+    } else {
+      out[name] = v2BaseCache.get(name) ?? null;
+    }
+  }
+  return out;
+}
+
+/**
+ * WATERLINE v2 page payloads (home, lot, letter, tide, mind) over the same
+ * published bundle /api/desk serves. Read-only; the projection is shared with
+ * the Next route handler (apps/dashboard/lib/desk-v2/live).
+ */
+async function handleV2Get(
+  request: Request,
+  env: DeskBindings,
+  loadLive: DeskLiveLoader,
+  view: string,
+): Promise<Response> {
+  if (!liveReaderReady(env) && loadLive === loadPublicDeskServe) return publicError(503);
+  let served: PublicDeskServe | null = null;
+  try {
+    served = asServe(await loadLive(env));
+  } catch (error) {
+    const fields = errorFields(error);
+    console.error(JSON.stringify({ event: 'desk_v2_live_failed', view, error: fields.error, name: fields.name }));
+    served = await cachedDeskServe(request);
+  }
+  if (!served) return publicError(503);
+  if (!isV2View(view)) return publicError(404, 'Not found');
+  const url = new URL(request.url);
+  const out = projectV2(view, served.json, {
+    symbol: url.searchParams.get('symbol'),
+    date: url.searchParams.get('date'),
+    since: url.searchParams.get('since'),
+  }, new Date().toISOString(), await v2Bases(env, url, basesFor(view)));
+  if (out.status !== 200) return publicError(out.status, out.status === 404 ? 'Not found' : undefined);
+  return jsonResponse(200, out.body, served.stale ? staleHeaders() : { 'Cache-Control': 'no-store' });
 }
 
 function staleHeaders(): Record<string, string> {

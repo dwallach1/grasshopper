@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore , type ReactNode } from 'react';
 
 import type { DayOne } from '../../../lib/desk-v2/types';
 import { layout as layoutOf } from '../../../lib/waterline/layout';
@@ -11,7 +11,7 @@ import { Waterline, type Ripple, type WaterlineHandle } from '../waterline';
 import { V2Nav } from './nav';
 import { Odometer } from './Odometer';
 import { Shore } from './Shore';
-import { TIDE_SPEEDS, elapsedFor, playheadAt, sameDates, sessionAt, type TidePack, type TideSession, type TideSpeed, type TideVoice } from './model';
+import { TIDE_SPEEDS, elapsedFor, playheadAt, sameDates, sessionAt, type TidePack, type TideSession, type TideSpeed, type TideVoice } from './play';
 import { money, pacific, sessionDay, sessionLong, signedMoney, signedPct, signedPoints } from './text';
 
 const WIDE = '(min-width: 1080px)';
@@ -67,6 +67,8 @@ export type TideProps = {
   /** The requested ?d= could not be matched to a stored session. */
   readonly missedDate: string | null;
   readonly autoplay: boolean;
+  /** Live read state (components/v2/live), shown in the identity row. */
+  readonly status?: ReactNode;
 };
 
 function glyphOf(kind: string | null): string {
@@ -80,7 +82,7 @@ function glyphOf(kind: string | null): string {
   }
 }
 
-export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, autoplay }: TideProps) {
+export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, autoplay, status: liveStatus }: TideProps) {
   const count = pack.sessions.length;
   const lastIndex = Math.max(0, count - 1);
   const wide = useMedia(WIDE);
@@ -105,7 +107,7 @@ export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, a
   const landingNow = sessionAt(playhead, count) === lastIndex && !playing;
   const seaWidth = useWidth(seaRef, wide ? 1000 : 353);
   const shoreWidth = useWidth(shoreRef, wide ? 1000 : 353);
-  const seaHeight = wide ? 430 : landingNow ? 224 : 236;
+  const seaHeight = wide ? 430 : landingNow ? 192 : 236;
   const shoreHeight = wide ? 172 : landingNow ? 88 : 96;
 
   const index = sessionAt(playhead, count);
@@ -236,13 +238,8 @@ export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, a
   // ---------- the sea: lots and ripples on their own sessions ----------
 
   const lots = session?.lots ?? [];
-  // WS2's layout gives an empty book a short scene; drop it so its line sits where a full book's line sits
-  const emptyShift = useMemo(() => {
-    const box = { width: seaWidth, height: seaHeight };
-    const probe = pack.sessions.find((item) => item.lots.length > 0)?.lots.slice(0, 1) ?? [];
-    if (probe.length === 0) return 0;
-    return Math.max(0, layoutOf(probe, box).lineY - layoutOf([], box).lineY);
-  }, [pack.sessions, seaWidth, seaHeight]);
+  // layout() reserves the label block for an empty book too (lib/waterline/layout.ts), so the horizon never moves
+  const emptyLineY = useMemo(() => layoutOf([], { width: seaWidth, height: seaHeight }).lineY, [seaWidth, seaHeight]);
 
   useEffect(() => {
     const previous = shownRef.current;
@@ -487,6 +484,7 @@ export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, a
             )}
             <span className="v2-identity-age tide-counter-top">
               session <b>{counter}</b>
+              {liveStatus}
             </span>
           </header>
 
@@ -536,7 +534,6 @@ export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, a
               <span>{landing ? 'pull the water down to replay from Day One' : 'pull down to play'}</span>
             </div>
             <div className="tide-sea-box" style={{ height: seaHeight }}>
-            <div style={lots.length === 0 ? { transform: 'translateY(' + emptyShift + 'px)' } : undefined}>
             <Waterline
               key={wide ? 'desk' : 'phone'}
               ref={handleRef}
@@ -546,8 +543,7 @@ export function Tide({ pack, dayOne, steward, last4, initialIndex, missedDate, a
               still={reduced}
             />
             </div>
-            </div>
-            {lots8 === 0 ? <p className="tide-empty" style={{ top: emptyShift + 52 }}>no lots open · {session?.nav == null ? 'no signal' : money(session.nav) + ' in cash'}</p> : null}
+            {lots8 === 0 ? <p className="tide-empty" style={{ top: Math.max(12, emptyLineY - 40) }}>no lots open · {session?.nav == null ? 'no signal' : money(session.nav) + ' in cash'}</p> : null}
             {labels.map((label) => (
               <span key={label.key} className="tide-ripple-label" data-sign={label.pnl >= 0 ? 'win' : 'loss'} style={{ left: label.x }}>
                 {label.symbol} {signedMoney(label.pnl)}

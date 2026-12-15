@@ -1,8 +1,6 @@
-import { notFound } from 'next/navigation';
-
-import { LetterView } from '../../../../components/v2/letter/LetterView';
-import { buildLetter, letterDates } from '../../../../components/v2/letter/model';
-import { loadDesk } from '../../../../components/v2/lot/data';
+import { LiveLetter } from '../../../../components/v2/live/LiveLetter';
+import { letterDatesOf, letterPayload } from '../../../../lib/desk-v2/live/project';
+import { SNAPSHOT, snapshotDesk } from '../../../../lib/desk-v2/live/snapshot';
 
 export const dynamic = 'force-static';
 export const dynamicParams = false;
@@ -10,9 +8,9 @@ export const dynamicParams = false;
 type Params = { params: Promise<{ date: string }> };
 
 export function generateStaticParams(): { date: string }[] {
-  const desk = loadDesk();
+  const desk = snapshotDesk();
   if (desk === null) return [];
-  return letterDates(desk.snap).map((date) => ({ date }));
+  return letterDatesOf(desk).map((date) => ({ date }));
 }
 
 export async function generateMetadata({ params }: Params) {
@@ -24,12 +22,10 @@ export async function generateMetadata({ params }: Params) {
   };
 }
 
-/** Nightfall letter (bible §4 M3, §5.1 /letter/[date]). */
+/** Nightfall letter (bible §4 M3, §5.1 /letter/[date]). Snapshot first paint, then the live row. */
 export default async function LetterPage({ params }: Params) {
   const { date } = await params;
-  const desk = loadDesk();
-  if (desk === null) notFound();
-  const model = buildLetter(desk.bundle, desk.snap, desk.home, date);
-  if (model === null) notFound();
-  return <LetterView model={model} context={{ steward: 'QUANTANAMO', last4: desk.home.last4, lightAge: desk.home.market.lightAge }} />;
+  const desk = snapshotDesk();
+  const initial = desk === null ? null : letterPayload(desk, date, SNAPSHOT);
+  return <LiveLetter initial={initial} date={date} />;
 }

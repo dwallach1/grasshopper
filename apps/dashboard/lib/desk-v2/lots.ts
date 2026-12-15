@@ -13,11 +13,19 @@ export type OpenLot = {
   namePnl: number | null;
 };
 
-/** book.names ∩ positions.status = open, minus symbols that must not be ideas. */
+/** True for a position row whose episode ended: not open, or open with a stored closed_at. */
+export function isClosedEpisode(position: PositionRecord): boolean {
+  return position.status !== 'open' || position.closedAt !== null;
+}
+
+/**
+ * book.names ∩ open episodes (status = open and no closed_at), minus symbols that
+ * must not be ideas. Harvested from PR #244's open-episode-only filter.
+ */
 export function openBookLots(bundle: DeskBundle): OpenLot[] {
   const openBySymbol = new Map<string, PositionRecord>();
   for (const position of bundle.positions) {
-    if (position.status !== 'open') continue;
+    if (isClosedEpisode(position)) continue;
     if (isForbiddenTradeSymbol(position.symbol)) continue;
     const prior = openBySymbol.get(position.symbol);
     if (prior === undefined) openBySymbol.set(position.symbol, position);
@@ -39,12 +47,13 @@ export function openBookLots(bundle: DeskBundle): OpenLot[] {
   return lots;
 }
 
-function latestMark(marks: readonly LotMarkRecord[], lotId: string, symbol: string): LotMarkRecord | null {
+/** The lot's own latest mark, else the symbol's latest mark that is not from a closed episode. */
+function latestMark(marks: readonly LotMarkRecord[], lotId: string, symbol: string, closedIds: ReadonlySet<string>): LotMarkRecord | null {
   let matched: LotMarkRecord | null = null;
   let named: LotMarkRecord | null = null;
   for (const mark of marks) {
     if (mark.lotId === lotId && (matched === null || mark.sessionDate > matched.sessionDate)) matched = mark;
-    if (mark.symbol === symbol && (named === null || mark.sessionDate > named.sessionDate)) named = mark;
+    if (mark.symbol === symbol && !closedIds.has(mark.lotId) && (named === null || mark.sessionDate > named.sessionDate)) named = mark;
   }
   return matched ?? named;
 }
@@ -91,8 +100,9 @@ export function buildLots(bundle: DeskBundle): LotModel[] {
   const observed = bundle.book?.observedAt ?? null;
   const writer = bundle.book?.writer ?? null;
   const lots: LotModel[] = [];
+  const closedIds = new Set(bundle.positions.filter(isClosedEpisode).map((position) => position.id));
   for (const open of openBookLots(bundle)) {
-    const mark = latestMark(bundle.lotMarks, open.position.id, open.symbol);
+    const mark = latestMark(bundle.lotMarks, open.position.id, open.symbol, closedIds);
     const risk = riskFor(bundle.riskState, open.position.id);
     const session = mark?.sessionDate ?? null;
     const storedDistance = mark?.distancePct ?? null;

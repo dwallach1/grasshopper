@@ -1,18 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
+import type { LookDiff } from '../../../lib/desk-v2/look';
 import type { HomeModel, LotModel, RuleLamp, SinceSummary, Traced, VoiceRow, WaterlineInput } from '../../../lib/desk-v2/types';
 import { Figure, proofOf, useHold, type FigureProof } from '../figure/figure';
 import { signedMoney, unsignedMoney } from '../figure/format';
 import { TruthCard } from '../figure/truth-card';
 import { Island } from '../island/island';
+import { LiveStatus } from '../live/LiveStatus';
+import { pathSegment } from '../live/location';
+import type { LiveState } from '../live/use-live';
 import { Waterline } from '../waterline';
 import { clockLabel, homeView, type HomeView, type SpyView } from './view';
 
-const SINCE_KEY = 'orrery-v2-last-seen';
+const LotSheet = lazy(() => import('../sheet/LotSheet'));
+
 const WIDE = '(min-width: 1080px)';
+type SheetState = { readonly symbol: string; readonly fromY: number | null };
+
+/** Viewport y of the horizon: the Waterline's water starts about 74% down its picture. */
+function horizonY(): number | null {
+  const figure = document.querySelector<HTMLElement>('#waterline [role="img"]');
+  if (figure === null) return null;
+  const rect = figure.getBoundingClientRect();
+  return Math.round(rect.top + rect.height * 0.74);
+}
+
+function plainClick(event: ReactMouseEvent): boolean {
+  return !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
+}
 
 function subscribeWide(onChange: () => void): () => void {
   const query = window.matchMedia(WIDE);
@@ -29,16 +47,48 @@ export type WaterlineHomeProps = {
   readonly steward: string;
   /** First stored book_daily session (YYYY-MM-DD). */
   readonly firstSession: string | null;
+  /** Where the numbers came from: the static snapshot, a live read, or a failed read (snapshot kept). */
+  readonly liveState?: LiveState;
+  /** Client-side diff against this browser's last look. Null when there is no prior look or no live read yet. */
+  readonly diff?: LookDiff | null;
 };
 
-export function WaterlineHome({ home, steward, firstSession }: WaterlineHomeProps) {
+export function WaterlineHome({ home, steward, firstSession, liveState = 'live', diff = null }: WaterlineHomeProps) {
   const router = useRouter();
   const wide = useWide();
   const view = homeView(home, { steward, firstSession });
   const [proof, setProof] = useState<FigureProof | null>(null);
   const [command, setCommand] = useState(false);
   const [query, setQuery] = useState('');
+  const [sheet, setSheet] = useState<SheetState | null>(null);
   const closeProof = useCallback(() => setProof(null), []);
+
+  // the lot sheet owns /lot/SYMBOL in the address bar while it is up; Back sinks it
+  // pushed: this page put /lot/SYMBOL on the history stack, so closing is Back
+  const pushed = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      const symbol = pathSegment(window.location.pathname, 'lot');
+      pushed.current = symbol !== null;
+      setSheet(symbol === null ? null : { symbol, fromY: horizonY() });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openSheet = useCallback((symbol: string) => {
+    setCommand(false);
+    setProof(null);
+    setSheet({ symbol, fromY: horizonY() });
+    // keep the router's own state entry; v2Sheet only marks the entry for debugging
+    window.history.pushState({ ...window.history.state, v2Sheet: symbol }, '', '/lot/' + encodeURIComponent(symbol));
+    pushed.current = true;
+  }, []);
+
+  const closeSheet = useCallback(() => {
+    if (pushed.current) window.history.back();
+    else setSheet(null);
+  }, []);
 
   useEffect(() => {
     const root = document.querySelector('.v2-root');
@@ -84,30 +134,15 @@ export function WaterlineHome({ home, steward, firstSession }: WaterlineHomeProp
     };
   }, [router]);
 
-  useEffect(() => {
-    function remember() {
-      window.localStorage.setItem(SINCE_KEY, new Date().toISOString());
-    }
-    function onVis() {
-      if (document.visibilityState === 'hidden') remember();
-    }
-    document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('pagehide', remember);
-    return () => {
-      document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('pagehide', remember);
-    };
-  }, []);
-
   const strands = home.waterline;
   const matches = strands.filter((strand) => strand.symbol.toLowerCase().includes(query.trim().toLowerCase()));
   const openStrand = (symbol: string) => {
-    const strand = strands.find((item) => item.symbol === symbol);
-    if (strand) setProof(proofOf(`${symbol} · ${strand.lotId}`, strand.provenance));
+    if (strands.some((item) => item.symbol === symbol)) openSheet(symbol);
   };
+  const sheetLot = sheet === null ? null : home.lots.find((lot) => lot.symbol === sheet.symbol) ?? null;
 
   return (
-    <>
+    <div className="v2-live-scope" data-live-state={liveState} data-sheet={sheet === null ? undefined : 'open'}>
       <div className="v2-frame">
         <nav className="v2-rail" aria-label="Desk" data-region="rail">
           <span className="v2-mark" aria-hidden="true"><i /></span>
@@ -129,6 +164,7 @@ export function WaterlineHome({ home, steward, firstSession }: WaterlineHomeProp
               <span>{view.status}</span>
               <span className="v2-ring" aria-hidden="true" />
               {view.lightAge === null ? <span className="v2-hatch-label">no signal</span> : <span>{view.lightAge}</span>}
+              <LiveStatus state={liveState} generatedAt={home.generatedAt} />
             </span>
           </header>
           <div className="v2-island-slot">
@@ -159,8 +195,8 @@ export function WaterlineHome({ home, steward, firstSession }: WaterlineHomeProp
           </section>
           <div className="v2-under">
             <Rules lamps={home.constitution} view={view} onProof={setProof} where="phone" />
-            <SinceLine since={home.since} />
-            <Lots lots={home.lots} order={strands} onProof={setProof} />
+            <SincePanel since={home.since} diff={diff} liveState={liveState} />
+            <Lots lots={home.lots} order={strands} onProof={setProof} onOpen={openSheet} />
           </div>
         </main>
         <aside className="v2-side">
@@ -188,7 +224,12 @@ export function WaterlineHome({ home, steward, firstSession }: WaterlineHomeProp
         />
       ) : null}
       {proof ? <TruthCard proof={proof} lightAge={view.lightAge} onClose={closeProof} /> : null}
-    </>
+      {sheet === null ? null : (
+        <Suspense fallback={null}>
+          <LotSheet key={sheet.symbol} symbol={sheet.symbol} lot={sheetLot} fromY={sheet.fromY} onClose={closeSheet} />
+        </Suspense>
+      )}
+    </div>
   );
 }
 
@@ -259,25 +300,35 @@ function Spy({ spy, onProof }: { spy: SpyView | null; onProof: (proof: FigurePro
 
 const STAGE_WORD = { none: null, cost: 'line at cost', trail: 'trailing', half_sold: 'half sold' } as const;
 
-function Lots({ lots, order, onProof }: { lots: readonly LotModel[]; order: WaterlineInput; onProof: (proof: FigureProof) => void }) {
+function Lots({ lots, order, onProof, onOpen }: { lots: readonly LotModel[]; order: WaterlineInput; onProof: (proof: FigureProof) => void; onOpen: (symbol: string) => void }) {
   const bySymbol = new Map(lots.map((lot) => [lot.symbol, lot]));
   const ranked = order.map((strand) => bySymbol.get(strand.symbol)).filter((lot): lot is LotModel => lot !== undefined);
   return (
     <section className="v2-lots" aria-label="Lots" data-region="lots">
       {ranked.map((lot) => (
-        <LotCell key={lot.lotId} lot={lot} onProof={onProof} />
+        <LotCell key={lot.lotId} lot={lot} onProof={onProof} onOpen={onOpen} />
       ))}
     </section>
   );
 }
 
-function LotCell({ lot, onProof }: { lot: LotModel; onProof: (proof: FigureProof) => void }) {
+function LotCell({ lot, onProof, onOpen }: { lot: LotModel; onProof: (proof: FigureProof) => void; onOpen: (symbol: string) => void }) {
   const pnl = lot.pnl.value;
   const stage = lot.stage.value === null ? null : STAGE_WORD[lot.stage.value];
   return (
     <article className="v2-lot" data-symbol-lot={lot.symbol}>
       <header>
-        <a className="v2-lot-symbol" href={`/lot/${lot.symbol}`}>{lot.symbol}</a>
+        <a
+          className="v2-lot-symbol"
+          href={`/lot/${lot.symbol}`}
+          onClick={(event) => {
+            if (!plainClick(event)) return;
+            event.preventDefault();
+            onOpen(lot.symbol);
+          }}
+        >
+          {lot.symbol}
+        </a>
         {stage === null ? null : <span className="v2-lot-stage" data-stage={lot.stage.value ?? undefined}>{stage}</span>}
       </header>
       <div className="v2-lot-figures">
@@ -300,16 +351,69 @@ function LotCell({ lot, onProof }: { lot: LotModel; onProof: (proof: FigureProof
   );
 }
 
-function SinceLine({ since }: { since: SinceSummary }) {
-  if (since.lastSeenAt === null) {
+const SINCE_GLYPH = { fill: '●', line: '—', thought: '◇', letter: '✉', routine: '○' } as const;
+
+/**
+ * Since you looked: the stored events after this browser's last look (server,
+ * from the ledger) plus what moved between the two looks (client, two stored
+ * values each). Nothing here is interpolated; a side that was not stored drops out.
+ */
+function SincePanel({ since, diff, liveState }: { since: SinceSummary; diff: LookDiff | null; liveState: LiveState }) {
+  const [open, setOpen] = useState(false);
+  if (since.lastSeenAt === null || liveState !== 'live') {
     return (
-      <p className="v2-since">
+      <section className="v2-since" data-region="since" aria-label="Since you looked">
         <span className="v2-hatch-label">no signal</span>
-        <span>since you looked · {since.line.replace(/\.$/, '').toLowerCase()}</span>
-      </p>
+        <span>
+          since you looked · {liveState === 'snapshot' ? 'reading the ledger' : liveState === 'failed' ? 'live read failed' : 'first look on this device'}
+        </span>
+      </section>
     );
   }
-  return <p className="v2-since"><span>{since.line}</span></p>;
+  const chips: { key: string; text: string; tone: 'ember' | 'lumen' | 'neutral' }[] = [];
+  if (diff !== null) {
+    if (diff.navDelta !== null && diff.navDelta !== 0) chips.push({ key: 'nav', text: 'NAV ' + signedMoney(diff.navDelta), tone: diff.navDelta < 0 ? 'ember' : 'lumen' });
+    for (const symbol of diff.opened) chips.push({ key: 'open-' + symbol, text: 'opened ' + symbol, tone: 'lumen' });
+    for (const symbol of diff.closed) chips.push({ key: 'close-' + symbol, text: 'closed ' + symbol, tone: 'neutral' });
+    for (const move of diff.crossed) chips.push({ key: 'cross-' + move.symbol, text: move.symbol + (move.under ? ' under its line' : ' back above'), tone: move.under ? 'ember' : 'lumen' });
+    for (const move of diff.lines) chips.push({ key: 'line-' + move.symbol, text: move.symbol + ' line ' + unsignedMoney(move.from) + ' → ' + unsignedMoney(move.to), tone: move.to > move.from ? 'lumen' : 'ember' });
+    for (const move of diff.stages) chips.push({ key: 'stage-' + move.symbol, text: move.symbol + ' ' + (move.to ?? 'no signal').replace('_', ' '), tone: 'neutral' });
+  }
+  const events = since.events.slice(0, 12);
+  return (
+    <section className="v2-since" data-region="since" data-new={since.nothingNew && chips.length === 0 ? 'false' : 'true'} aria-label="Since you looked">
+      <p className="v2-since-kicker">
+        <span>since you looked</span>
+        <time dateTime={since.lastSeenAt}>{clockLabel(since.lastSeenAt)} PT</time>
+      </p>
+      <p className="v2-since-line">{since.line}</p>
+      {chips.length === 0 ? null : (
+        <ul className="v2-since-chips">
+          {chips.map((chip) => (
+            <li key={chip.key} data-tone={chip.tone}>{chip.text}</li>
+          ))}
+        </ul>
+      )}
+      {events.length === 0 ? null : (
+        <>
+          <button type="button" className="v2-since-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            {open ? 'hide' : events.length === 1 ? '1 stored event' : events.length + ' stored events'}
+          </button>
+          {open ? (
+            <ol className="v2-since-events">
+              {events.map((event, index) => (
+                <li key={(event.traced.row_id ?? event.at) + index} data-kind={event.kind}>
+                  <span aria-hidden="true">{SINCE_GLYPH[event.kind]}</span>
+                  <time dateTime={event.at}>{clockLabel(event.at)}</time>
+                  <span>{event.symbol === null ? event.text : event.symbol + ' · ' + event.text}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
 }
 
 function VoiceRows({ voice, onProof }: { voice: readonly VoiceRow[]; onProof: (proof: FigureProof) => void }) {

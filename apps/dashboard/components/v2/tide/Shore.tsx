@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 
-import { spyGhost, type TidePack } from './model';
+import { spyGhost, type TidePack } from './play';
 import { money, sessionDay } from './text';
 
 /**

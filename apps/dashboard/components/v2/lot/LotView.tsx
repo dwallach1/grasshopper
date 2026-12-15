@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { missing } from '../../../lib/desk-v2';
+import { missing } from '../../../lib/desk-v2/trace';
 import type { Traced } from '../../../lib/desk-v2/types';
 import { Figure, proofOf, useHold, type FigureProof } from '../figure/figure';
 import { pacificDate, pacificStamp, plainPercent, signedMoney, signedPercent, unsignedMoney } from '../figure/format';
@@ -42,28 +42,45 @@ function money(trace: Traced<number>): string | null {
   return trace.value === null ? null : unsignedMoney(trace.value);
 }
 
-export function LotView({ page, context }: { readonly page: LotPage; readonly context: LotContext }) {
+export type LotViewProps = {
+  readonly page: LotPage;
+  readonly context: LotContext;
+  /** Inside the home's lot sheet: no page chrome, no back link (the sheet owns both). */
+  readonly embedded?: boolean;
+  /** Shown beside the identity: the live read state of the page payload. */
+  readonly status?: ReactNode;
+};
+
+export function LotView({ page, context, embedded = false, status }: LotViewProps) {
   const [proof, setProof] = useState<FigureProof | null>(null);
   const close = useCallback(() => setProof(null), []);
   const wide = useWide();
+  const body = page.state === 'open' ? (
+    <OpenLot page={page} context={context} wide={wide} onProof={setProof} />
+  ) : (
+    <ClosedLot page={page} wide={wide} onProof={setProof} />
+  );
   return (
     <>
-      <main className={styles.page} data-lot-state={page.state} data-symbol-page={page.symbol}>
-        <nav className={styles.top} aria-label="Lot">
-          <a className={styles.back} href="/v2">
-            <span aria-hidden="true">‹</span> Book
-          </a>
-          <span className={styles.identity}>
-            {context.steward}
-            {context.last4 === null ? null : <span> · {context.last4}</span>}
-          </span>
-        </nav>
-        {page.state === 'open' ? (
-          <OpenLot page={page} context={context} wide={wide} onProof={setProof} />
-        ) : (
-          <ClosedLot page={page} wide={wide} onProof={setProof} />
-        )}
-      </main>
+      {embedded ? (
+        <div className={styles.page} data-embedded="true" data-lot-state={page.state} data-symbol-page={page.symbol}>
+          {body}
+        </div>
+      ) : (
+        <main className={styles.page} data-lot-state={page.state} data-symbol-page={page.symbol}>
+          <nav className={styles.top} aria-label="Lot">
+            <a className={styles.back} href="/v2">
+              <span aria-hidden="true">‹</span> Book
+            </a>
+            <span className={styles.identity}>
+              {context.steward}
+              {context.last4 === null ? null : <span> · {context.last4}</span>}
+              {status}
+            </span>
+          </nav>
+          {body}
+        </main>
+      )}
       {proof === null ? null : <TruthCard proof={proof} lightAge={context.lightAge} onClose={close} />}
     </>
   );

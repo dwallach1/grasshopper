@@ -1,4 +1,4 @@
-import { missing, traced } from '../../../lib/desk-v2';
+import { missing, traced } from '../../../lib/desk-v2/trace';
 import type { DeskBundle } from '../../../lib/desk-v2';
 import type { HomeModel, Traced } from '../../../lib/desk-v2/types';
 import { isForbiddenTradeSymbol } from '../../../lib/desk-v2/voice-guard';

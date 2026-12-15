@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { Waterline, type WaterlineRenderer } from '../../../components/v2/waterline';
+import { queryParam, useLocationKey } from '../../../components/v2/live/location';
+import { Waterline } from '../../../components/v2/waterline';
 import type { WaterlineInput } from '../../../lib/desk-v2/types';
 
 import styles from './lab.module.css';
@@ -10,8 +11,6 @@ import styles from './lab.module.css';
 export type LabClientProps = {
   readonly lots: WaterlineInput;
   readonly generatedAt: string | null;
-  readonly renderer: WaterlineRenderer;
-  readonly still: boolean;
   readonly reason: string | null;
 };
 
@@ -28,7 +27,11 @@ function ptStamp(iso: string): string {
   return Number.isNaN(at.getTime()) ? 'no signal' : PT.format(at) + ' PT';
 }
 
-export function LabClient({ lots, generatedAt, renderer, still, reason }: LabClientProps) {
+/** ?r=canvas forces the SVG instrument and ?still=1 stops motion; read on the client so the page exports statically. */
+export function LabClient({ lots, generatedAt, reason }: LabClientProps) {
+  const key = useLocationKey();
+  const renderer = queryParam(key, 'r') === 'canvas' ? 'canvas' : 'auto';
+  const still = queryParam(key, 'still') === '1';
   const [wide, setWide] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {

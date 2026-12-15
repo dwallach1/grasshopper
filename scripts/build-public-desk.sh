@@ -39,4 +39,12 @@ bun --bun next build
 rm -rf "$dist"
 mkdir -p "$dist"
 cp -R "$dashboard/out/." "$dist/"
+
+# WATERLINE v2: the stored read-only fixtures that /api/desk/v2/* overlays live rows onto (by row id).
+mkdir -p "$dist/v2-base"
+cp "$dashboard/components/v2/tide/__fixtures__/tide-history-2026-12-14.json" "$dist/v2-base/tide.json"
+cp "$dashboard/components/v2/mind/__fixtures__/mind-2026-12-14.json" "$dist/v2-base/mind.json"
+cp "$dashboard/components/v2/lot/__fixtures__/lot-extras-2026-12-14.json" "$dist/v2-base/extras.json"
+# Prebuilt lot and letter pages, so the Worker can hand a newer symbol or date to the client shell.
+( cd "$dist" && { echo '{"lot":['; ls lot 2>/dev/null | sed -n 's/\.html$//p' | sed 's/.*/"&"/' | paste -sd, -; echo '],"letter":['; ls letter 2>/dev/null | sed -n 's/\.html$//p' | sed 's/.*/"&"/' | paste -sd, -; echo ']}'; } > v2-pages.json )
 echo "Public desk assets → $dist"

@@ -1,6 +1,6 @@
-import { WaterlineHome } from '../../../components/v2/shell/home';
-import fixture from '../../../lib/desk-v2/__fixtures__/desk-2026-12-14.json';
-import { buildHome, parseDeskText } from '../../../lib/desk-v2';
+import { LiveHome } from '../../../components/v2/live/LiveHome';
+import { homePayload, STEWARD } from '../../../lib/desk-v2/live/project';
+import { SNAPSHOT, snapshotDesk } from '../../../lib/desk-v2/live/snapshot';
 
 export const dynamic = 'force-static';
 
@@ -10,24 +10,19 @@ export const metadata = {
 };
 
 /**
- * The v2 home on the trimmed 2026-12-14 desk snapshot (lib/desk-v2 fixture).
- * Market state and light age are read at the snapshot's own generated_at so the
- * page never claims a fresher instant than the data. Live wiring to
- * /api/desk/home comes when David has seen the screenshots and `/` flips.
+ * The v2 home. The static first paint is the stored 2026-12-14 snapshot, read at
+ * its own generated_at (it never claims a fresher instant than its data). The
+ * client then reads /api/desk/v2/home (live ledger) and swaps in place.
  */
 export default function V2HomePage() {
-  const parsed = parseDeskText(JSON.stringify(fixture));
-  if (!parsed.ok) {
+  const desk = snapshotDesk();
+  if (desk === null) {
     return (
       <main className="v2-frame v2-empty">
         <span className="v2-hatch-label">no signal</span>
-        <p>The desk snapshot did not parse: {parsed.reason}</p>
+        <p>The desk snapshot did not parse.</p>
       </main>
     );
   }
-  const bundle = parsed.bundle;
-  const now = bundle.generatedAt ?? bundle.book?.observedAt ?? new Date(0).toISOString();
-  const home = buildHome(bundle, { now, lastSeenAt: null });
-  const days = bundle.bookDaily.filter((row) => row.steward === 'quantanamo').map((row) => row.sessionDate).sort();
-  return <WaterlineHome home={home} steward="QUANTANAMO" firstSession={days[0] ?? null} />;
+  return <LiveHome initial={homePayload(desk, SNAPSHOT)} steward={STEWARD} />;
 }

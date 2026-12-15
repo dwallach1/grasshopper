@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-import type { MindFilter } from './model';
+import type { MindFilter } from './filters';
 
 const FILTERS: readonly { key: MindFilter; label: string }[] = [
   { key: 'all', label: 'All' },

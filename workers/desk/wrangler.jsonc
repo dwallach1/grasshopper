@@ -23,7 +23,10 @@
       "/risk",
       "/runs",
       "/learnings",
-      "/mates"
+      "/mates",
+      "/lot/*",
+      "/letter/*",
+      "/v2-base/*"
     ]
   },
   "vars": {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState , type ReactNode } from 'react';
 
 import type { Traced } from '../../../lib/desk-v2/types';
 import { Figure, proofOf, useHold, type FigureProof } from '../figure/figure';
@@ -13,7 +13,7 @@ import { CARD } from './ShareCard';
 export type LetterContext = { readonly steward: string; readonly last4: string | null; readonly lightAge: string | null };
 
 /** Nightfall: the stored letter, signed, with every bound number provable and the share card beside it. */
-export function LetterView({ model, context }: { readonly model: LetterModel; readonly context: LetterContext }) {
+export function LetterView({ model, context, status }: { readonly model: LetterModel; readonly context: LetterContext; readonly status?: ReactNode }) {
   const [proof, setProof] = useState<FigureProof | null>(null);
   const close = useCallback(() => setProof(null), []);
   const byKey = new Map(model.figures.map((figure) => [figure.key, figure]));
@@ -28,6 +28,7 @@ export function LetterView({ model, context }: { readonly model: LetterModel; re
           <span className={styles.identity}>
             {context.steward}
             {context.last4 === null ? null : <span> · {context.last4}</span>}
+            {status}
           </span>
         </nav>
         <article className={styles.letter} data-region="letter-body">
