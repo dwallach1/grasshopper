@@ -1,0 +1,574 @@
+{
+  "confirm": {
+    "spy_reference_cagr": 0.1494346895113261,
+    "rules": {
+      "V1": {
+        "signals": 198,
+        "summary": {
+          "n": 198,
+          "n_excess": 198,
+          "mean_net": -0.010988833424185171,
+          "median_net": -0.010036984420686257,
+          "mean_excess": -0.013685497154161211,
+          "mean_excess_drop_top2pct": -0.0167378753564151,
+          "t": -2.8879507151775154,
+          "profit_factor": 0.6387372252153638
+        },
+        "book": {
+          "end": 3720.894941905098,
+          "cagr": -0.03534578269483157,
+          "max_drawdown": -0.21009030571064358,
+          "n_days": 1632
+        },
+        "taken": 198,
+        "ratchet": {
+          "n": 198,
+          "n_excess": 198,
+          "mean_net": -0.01142063699202625,
+          "median_net": -0.01038636229644829,
+          "mean_excess": -0.013900889647255839,
+          "mean_excess_drop_top2pct": -0.016957708931841578,
+          "t": -2.937196444133775,
+          "profit_factor": 0.6247806061263314
+        },
+        "ratchet_drawdown": -0.21825789641573778,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V2": {
+        "signals": 636,
+        "summary": {
+          "n": 450,
+          "n_excess": 450,
+          "mean_net": -0.009315805672503653,
+          "median_net": -0.015428575289377982,
+          "mean_excess": -0.011106835831907982,
+          "mean_excess_drop_top2pct": -0.017903817729699158,
+          "t": -2.5904210551842164,
+          "profit_factor": 0.7491623326604553
+        },
+        "book": {
+          "end": 2813.549351318005,
+          "cagr": -0.07600158524595235,
+          "max_drawdown": -0.46537092012481773,
+          "n_days": 1632
+        },
+        "taken": 450,
+        "ratchet": {
+          "n": 445,
+          "n_excess": 445,
+          "mean_net": -0.01037815848077637,
+          "median_net": -0.015222037262635595,
+          "mean_excess": -0.010282453995557215,
+          "mean_excess_drop_top2pct": -0.0166747996955728,
+          "t": -2.4068197419222885,
+          "profit_factor": 0.7212000607465453
+        },
+        "ratchet_drawdown": -0.5010348878078235,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V3": {
+        "signals": 10670,
+        "summary": {
+          "n": 832,
+          "n_excess": 832,
+          "mean_net": -0.011356406553234126,
+          "median_net": -0.009236686743999887,
+          "mean_excess": -0.013982406594798678,
+          "mean_excess_drop_top2pct": -0.017718811498596523,
+          "t": -6.186716258167058,
+          "profit_factor": 0.6443073719540399
+        },
+        "book": {
+          "end": 448.16138646913174,
+          "cagr": -0.3037456886617761,
+          "max_drawdown": -0.9075537014963392,
+          "n_days": 1632
+        },
+        "taken": 832,
+        "ratchet": {
+          "n": 823,
+          "n_excess": 823,
+          "mean_net": -0.011494094577362937,
+          "median_net": -0.012604772824090237,
+          "mean_excess": -0.014411770486776772,
+          "mean_excess_drop_top2pct": -0.018299212243701735,
+          "t": -6.426243483318756,
+          "profit_factor": 0.655956353600041
+        },
+        "ratchet_drawdown": -0.9092142532293913,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V4": {
+        "signals": 488,
+        "summary": {
+          "n": 353,
+          "n_excess": 353,
+          "mean_net": -0.005851788807698505,
+          "median_net": -0.007032449816477559,
+          "mean_excess": -0.010119963570156801,
+          "mean_excess_drop_top2pct": -0.015560731938637308,
+          "t": -2.2489815569293974,
+          "profit_factor": 0.8177941351567736
+        },
+        "book": {
+          "end": 3717.867752112358,
+          "cagr": -0.03546672328343492,
+          "max_drawdown": -0.24999331813357106,
+          "n_days": 1632
+        },
+        "taken": 353,
+        "ratchet": {
+          "n": 351,
+          "n_excess": 351,
+          "mean_net": -0.0034675191650866974,
+          "median_net": -0.0017934340973396658,
+          "mean_excess": -0.008387460188691407,
+          "mean_excess_drop_top2pct": -0.014269464804966872,
+          "t": -1.7489315651185995,
+          "profit_factor": 0.8924433173145049
+        },
+        "ratchet_drawdown": -0.20446749897396455,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V5": {
+        "signals": 159,
+        "summary": {
+          "n": 145,
+          "n_excess": 145,
+          "mean_net": -0.008955551492961704,
+          "median_net": -0.006567244359973965,
+          "mean_excess": -0.011774854469368722,
+          "mean_excess_drop_top2pct": -0.014039649217478644,
+          "t": -2.434804235150798,
+          "profit_factor": 0.6791807635651442
+        },
+        "book": {
+          "end": 4115.65026508425,
+          "cagr": -0.02024467586968659,
+          "max_drawdown": -0.12811078069873771,
+          "n_days": 1632
+        },
+        "taken": 145,
+        "ratchet": {
+          "n": 145,
+          "n_excess": 145,
+          "mean_net": -0.008881541469970795,
+          "median_net": -0.006567244359973965,
+          "mean_excess": -0.011643641670241262,
+          "mean_excess_drop_top2pct": -0.013905664316961167,
+          "t": -2.403209546045141,
+          "profit_factor": 0.6818320619338858
+        },
+        "ratchet_drawdown": -0.12708773767032455,
+        "pass_dev": false,
+        "pass_confirm": false
+      }
+    },
+    "live_bundle": {
+      "summary": {
+        "n": 538,
+        "n_excess": 538,
+        "mean_net": 0.006345217864299702,
+        "median_net": -0.009535678602877207,
+        "mean_excess": 9.98983863690155e-05,
+        "mean_excess_drop_top2pct": -0.00490587983284823,
+        "t": 0.026726357731745132,
+        "profit_factor": 1.2343673649039324
+      },
+      "book": {
+        "end": 6236.177244947008,
+        "cagr": 0.04452870667340414,
+        "max_drawdown": -0.13665644616905992
+      },
+      "taken": 538
+    },
+    "missing": [
+      {
+        "index": "sp400",
+        "members": 726,
+        "missing": 170
+      }
+    ]
+  },
+  "contaminated_sp500": {
+    "spy_reference_cagr": 0.1494346895113261,
+    "rules": {
+      "V1": {
+        "signals": 176,
+        "summary": {
+          "n": 176,
+          "n_excess": 176,
+          "mean_net": 0.0004287759429189,
+          "median_net": 0.002167586908565511,
+          "mean_excess": -0.004095788239523038,
+          "mean_excess_drop_top2pct": -0.006562181938860841,
+          "t": -1.2572633209888122,
+          "profit_factor": 1.0231487215875505
+        },
+        "book": {
+          "end": 4733.959054679179,
+          "cagr": 0.0011096678340951627,
+          "max_drawdown": -0.057269685164749284,
+          "n_days": 1632
+        },
+        "taken": 176,
+        "ratchet": {
+          "n": 176,
+          "n_excess": 176,
+          "mean_net": 0.0004999436930730104,
+          "median_net": 0.002167586908565511,
+          "mean_excess": -0.003986066370199821,
+          "mean_excess_drop_top2pct": -0.006449908398158014,
+          "t": -1.2216414957483075,
+          "profit_factor": 1.0270950249099966
+        },
+        "ratchet_drawdown": -0.0561313686553625,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V2": {
+        "signals": 597,
+        "summary": {
+          "n": 471,
+          "n_excess": 471,
+          "mean_net": -0.002448160421721062,
+          "median_net": -0.003042271245131521,
+          "mean_excess": -0.009987460930023433,
+          "mean_excess_drop_top2pct": -0.013882361508304932,
+          "t": -3.765749610167366,
+          "profit_factor": 0.911622780206072
+        },
+        "book": {
+          "end": 4178.260967764761,
+          "cagr": -0.017963236675207717,
+          "max_drawdown": -0.20804935351461196,
+          "n_days": 1632
+        },
+        "taken": 471,
+        "ratchet": {
+          "n": 472,
+          "n_excess": 472,
+          "mean_net": 0.0004972716672732282,
+          "median_net": -0.0022083619311724354,
+          "mean_excess": -0.007631694752260686,
+          "mean_excess_drop_top2pct": -0.011548546082766765,
+          "t": -2.7929516284492175,
+          "profit_factor": 1.0187992752985422
+        },
+        "ratchet_drawdown": -0.16324639139684394,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V3": {
+        "signals": 15812,
+        "summary": {
+          "n": 1517,
+          "n_excess": 1517,
+          "mean_net": -0.005903427063215675,
+          "median_net": -0.0035887792000256786,
+          "mean_excess": -0.008171400773734776,
+          "mean_excess_drop_top2pct": -0.011260955287022697,
+          "t": -5.032530858712654,
+          "profit_factor": 0.7442754266621909
+        },
+        "book": {
+          "end": 695.8477223139894,
+          "cagr": -0.25491892712762454,
+          "max_drawdown": -0.9086736254188027,
+          "n_days": 1632
+        },
+        "taken": 1517,
+        "ratchet": {
+          "n": 1484,
+          "n_excess": 1484,
+          "mean_net": -0.005258953638011422,
+          "median_net": -0.005457974862064727,
+          "mean_excess": -0.00744680449335008,
+          "mean_excess_drop_top2pct": -0.010763615993430509,
+          "t": -4.545114145801486,
+          "profit_factor": 0.7799896010064127
+        },
+        "ratchet_drawdown": -0.8253475046115005,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V4": {
+        "signals": 613,
+        "summary": {
+          "n": 430,
+          "n_excess": 430,
+          "mean_net": -0.0032088498219980887,
+          "median_net": -0.003956245410581693,
+          "mean_excess": -0.008933066311529542,
+          "mean_excess_drop_top2pct": -0.013675041377262479,
+          "t": -2.5454520457570897,
+          "profit_factor": 0.8712317729516883
+        },
+        "book": {
+          "end": 4058.186151193124,
+          "cagr": -0.022364568968234466,
+          "max_drawdown": -0.2059408207043003,
+          "n_days": 1632
+        },
+        "taken": 430,
+        "ratchet": {
+          "n": 430,
+          "n_excess": 430,
+          "mean_net": -0.002905626839869467,
+          "median_net": -0.0012703466664538093,
+          "mean_excess": -0.009198654689465584,
+          "mean_excess_drop_top2pct": -0.013768042323493811,
+          "t": -2.5764260675883097,
+          "profit_factor": 0.8842311979113437
+        },
+        "ratchet_drawdown": -0.20679914550436063,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V5": {
+        "signals": 137,
+        "summary": {
+          "n": 128,
+          "n_excess": 128,
+          "mean_net": -0.007308950893063321,
+          "median_net": -0.008858456296701046,
+          "mean_excess": -0.009132152385705545,
+          "mean_excess_drop_top2pct": -0.012956098363966936,
+          "t": -2.1735669045307087,
+          "profit_factor": 0.6600939009780017
+        },
+        "book": {
+          "end": 4279.004428559552,
+          "cagr": -0.01435228986401893,
+          "max_drawdown": -0.11034590464616745,
+          "n_days": 1632
+        },
+        "taken": 128,
+        "ratchet": {
+          "n": 128,
+          "n_excess": 128,
+          "mean_net": -0.00708244419906126,
+          "median_net": -0.008858456296701046,
+          "mean_excess": -0.008852633777845962,
+          "mean_excess_drop_top2pct": -0.012801609971959846,
+          "t": -2.0655450994359645,
+          "profit_factor": 0.6691219310275706
+        },
+        "ratchet_drawdown": -0.10759847005398071,
+        "pass_dev": false,
+        "pass_confirm": false
+      }
+    },
+    "live_bundle": {
+      "summary": {
+        "n": 701,
+        "n_excess": 701,
+        "mean_net": 0.003834047250131182,
+        "median_net": -0.01121940454515363,
+        "mean_excess": -0.001359315834143684,
+        "mean_excess_drop_top2pct": -0.005384370204078302,
+        "t": -0.505535555557445,
+        "profit_factor": 1.1611169993041413
+      },
+      "book": {
+        "end": 5894.962819772505,
+        "cagr": 0.035513649940365655,
+        "max_drawdown": -0.1836598922450252
+      },
+      "taken": 701
+    }
+  },
+  "spent": {
+    "spy_reference_cagr": 0.08715098165583868,
+    "rules": {
+      "V1": {
+        "signals": 107,
+        "summary": {
+          "n": 105,
+          "n_excess": 105,
+          "mean_net": -0.010573771776198034,
+          "median_net": -0.011115534164298661,
+          "mean_excess": -0.009453370071449677,
+          "mean_excess_drop_top2pct": -0.012892284156086063,
+          "t": -1.6254333717374863,
+          "profit_factor": 0.6145392961831189
+        },
+        "book": {
+          "end": 4200.389283574642,
+          "cagr": -0.07439210970550192,
+          "max_drawdown": -0.11577785368759985,
+          "n_days": 367
+        },
+        "taken": 105,
+        "ratchet": {
+          "n": 105,
+          "n_excess": 105,
+          "mean_net": -0.010118278687935947,
+          "median_net": -0.010978205762202495,
+          "mean_excess": -0.00943163310027027,
+          "mean_excess_drop_top2pct": -0.01286990786222491,
+          "t": -1.622397861790295,
+          "profit_factor": 0.6249158588955586
+        },
+        "ratchet_drawdown": -0.1112234831769715,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V2": {
+        "signals": 344,
+        "summary": {
+          "n": 166,
+          "n_excess": 166,
+          "mean_net": -0.01877958372006735,
+          "median_net": -0.02077017920867512,
+          "mean_excess": -0.020481687632175973,
+          "mean_excess_drop_top2pct": -0.024874418073017514,
+          "t": -3.376791667934299,
+          "profit_factor": 0.5380022662803983
+        },
+        "book": {
+          "end": 3297.165096110965,
+          "cagr": -0.21638978956907107,
+          "max_drawdown": -0.3066707087823707,
+          "n_days": 367
+        },
+        "taken": 166,
+        "ratchet": {
+          "n": 167,
+          "n_excess": 167,
+          "mean_net": -0.01615669432524066,
+          "median_net": -0.017563797260664267,
+          "mean_excess": -0.017853964157738354,
+          "mean_excess_drop_top2pct": -0.02245003974408572,
+          "t": -3.271307410540207,
+          "profit_factor": 0.5861561361826814
+        },
+        "ratchet_drawdown": -0.26297240866109894,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V3": {
+        "signals": 7694,
+        "summary": {
+          "n": 640,
+          "n_excess": 640,
+          "mean_net": -0.008341947868708847,
+          "median_net": -0.007164309949652184,
+          "mean_excess": -0.011255232374447267,
+          "mean_excess_drop_top2pct": -0.015256491290087508,
+          "t": -3.386175634525635,
+          "profit_factor": 0.7480323929601502
+        },
+        "book": {
+          "end": 2297.5190138118337,
+          "cagr": -0.38879259920980336,
+          "max_drawdown": -0.5169785410437784,
+          "n_days": 367
+        },
+        "taken": 640,
+        "ratchet": {
+          "n": 617,
+          "n_excess": 617,
+          "mean_net": -0.007626017116091727,
+          "median_net": -0.014408227407906505,
+          "mean_excess": -0.010970951575381232,
+          "mean_excess_drop_top2pct": -0.015354019876297729,
+          "t": -3.085256560108577,
+          "profit_factor": 0.7825362700638607
+        },
+        "ratchet_drawdown": -0.4614380095470426,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V4": {
+        "signals": 329,
+        "summary": {
+          "n": 185,
+          "n_excess": 185,
+          "mean_net": 0.00620655979436602,
+          "median_net": -0.01698047825809939,
+          "mean_excess": 0.002460438063787858,
+          "mean_excess_drop_top2pct": -0.013256014548160859,
+          "t": 0.2067693126318672,
+          "profit_factor": 1.1525306223567775
+        },
+        "book": {
+          "end": 5216.696102880966,
+          "cagr": 0.07438058048165619,
+          "max_drawdown": -0.15622188622128153,
+          "n_days": 367
+        },
+        "taken": 185,
+        "ratchet": {
+          "n": 182,
+          "n_excess": 182,
+          "mean_net": 0.001124564149033549,
+          "median_net": -0.015729580438424207,
+          "mean_excess": -0.003807403324880801,
+          "mean_excess_drop_top2pct": -0.014933404489735127,
+          "t": -0.3923070068815823,
+          "profit_factor": 1.0257877620874487
+        },
+        "ratchet_drawdown": -0.1584814785990062,
+        "pass_dev": false,
+        "pass_confirm": false
+      },
+      "V5": {
+        "signals": 79,
+        "summary": {
+          "n": 70,
+          "n_excess": 70,
+          "mean_net": -0.014725169962264055,
+          "median_net": -0.00763788296116904,
+          "mean_excess": -0.013780517203269442,
+          "mean_excess_drop_top2pct": -0.017416481061330577,
+          "t": -1.6763968009850467,
+          "profit_factor": 0.44852677302789284
+        },
+        "book": {
+          "end": 4236.15714618868,
+          "cagr": -0.06897770431550221,
+          "max_drawdown": -0.10327171097173438,
+          "n_days": 367
+        },
+        "taken": 70,
+        "ratchet": {
+          "n": 70,
+          "n_excess": 70,
+          "mean_net": -0.014041930329870925,
+          "median_net": -0.0059263737333136324,
+          "mean_excess": -0.01374791174650033,
+          "mean_excess_drop_top2pct": -0.01738291662053884,
+          "t": -1.6726191440159763,
+          "profit_factor": 0.46030508184014146
+        },
+        "ratchet_drawdown": -0.098715223950401,
+        "pass_dev": false,
+        "pass_confirm": false
+      }
+    },
+    "live_bundle": {
+      "summary": {
+        "n": 264,
+        "n_excess": 264,
+        "mean_net": 0.001571231742271477,
+        "median_net": -0.01400624255442225,
+        "mean_excess": 0.00041201994973581057,
+        "mean_excess_drop_top2pct": -0.005900872725781473,
+        "t": 0.057000794253687696,
+        "profit_factor": 1.0445914591506706
+      },
+      "book": {
+        "end": 4886.662330981859,
+        "cagr": 0.027151896480123172,
+        "max_drawdown": -0.11080980105032101
+      },
+      "taken": 264
+    }
+  },
+  "passed": []
+}

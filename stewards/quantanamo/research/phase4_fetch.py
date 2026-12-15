@@ -328,6 +328,21 @@ def fetch_later() -> None:
     }), flush=True)
 
 
+def fetch_sp400() -> None:
+    """Point-in-time S&P 400 bars and 8-Ks. No index ETF is a tradable name."""
+    membership = Membership("sp400")
+    symbols = membership.ever(date(2011, 11, 20), date(2026, 12, 14))
+    symbols = [symbol for symbol in symbols if symbol not in {"SPY", *ETFS, "PLTR"}]
+    print(json.dumps({"event": "universe", "symbols": len(symbols), "window": "sp400"}), flush=True)
+    tickers = company_tickers(CACHE)
+    prices = fetch_prices(symbols, date(2009, 1, 1), date(2026, 12, 16))
+    save_prices(prices, STORE / "sp400_prices.parquet")
+    filings, sic = fetch_filings(symbols, tickers)
+    _write_jsonl(STORE / "sp400_filings.jsonl", filings)
+    (STORE / "sp400_sic.json").write_text(json.dumps({"n": len(sic)}))
+    print(json.dumps({"event": "sp400_fetch_done", "prices": len(prices), "filings": len(filings)}), flush=True)
+
+
 def main(argv=None) -> int:
     command = (argv or sys.argv[1:])[:1]
     if command == ["dev"]:
@@ -336,7 +351,10 @@ def main(argv=None) -> int:
     if command == ["later"]:
         fetch_later()
         return 0
-    print(json.dumps({"error": "use dev or later"}))
+    if command == ["sp400"]:
+        fetch_sp400()
+        return 0
+    print(json.dumps({"error": "use dev, later, or sp400"}))
     return 1
 
 

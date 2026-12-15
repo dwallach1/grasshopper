@@ -1,4 +1,4 @@
-"""Point-in-time S&P 500 and S&P 400 membership from the vendored pitindex files."""
+"""Point-in-time S&P 500, S&P 400, and S&P 600 membership from the vendored pitindex files."""
 from __future__ import annotations
 
 import csv
@@ -20,7 +20,7 @@ def _ticker(value: str) -> str:
 
 class Membership:
     def __init__(self, index: str):
-        if index not in {"sp500", "sp400"}:
+        if index not in {"sp500", "sp400", "sp600"}:
             raise ValueError(index)
         with (UNIVERSE / f"{index}_seed.csv").open() as handle:
             seed_rows = list(csv.DictReader(handle))

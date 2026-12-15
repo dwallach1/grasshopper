@@ -1,0 +1,38 @@
+{
+  "spec_id": "V6.0",
+  "frozen_at": "2026-12-15T03:20:00+00:00",
+  "git_commit_of_code": "2897a6999c162ca0a34282f6bbe129c56591d3af",
+  "mandate": "Short-horizon single stocks only. The book never buys or holds SPY, QQQ, a sector ETF, or any broad index fund. The Phase 5 SPY-core rule spy-core-70-top-decile-satellites is repealed and is not a variant here. SPY is a reference line in the report only.",
+  "excluded": ["PLTR", "SPY", "QQQ", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"],
+  "account": {
+    "start_equity": 4700,
+    "starter_dollars": 450,
+    "max_lots": 8,
+    "cash_only": true,
+    "margin": false,
+    "fractional_shares": true,
+    "line_below_entry": 0.07,
+    "line_band": [0.06, 0.08]
+  },
+  "costs": "Per side: 8 bp plus a slippage haircut of 0.10 times ATR(14) / close, capped at 50 bp. ATR is the 14-session mean true range ending on the signal session, from raw high, low, and prior close. A missing ATR skips the name. The exit side uses the exit price over the entry price, same as earlier rounds.",
+  "universe": "Point-in-time S&P 500 and S&P 400 from the vendored pitindex files, reconciliation rows dropped. On the signal session the name must be a member and in the top quintile of 20-session realized volatility (sample standard deviation of adjusted-close returns) among members with a finite value that day. A day with fewer than 50 finite vols is skipped. ATR is for the cost haircut, not a second membership test.",
+  "missing": "A PIT member with no Yahoo bar in the window is counted as missing. No bar is filled in. A trade whose high-vol baseline has fewer than 20 names with both an entry close and an exit close has a missing excess and is left out of the excess mean.",
+  "rules": {
+    "V1": "Earnings reaction session from an 8-K item 2.02. Gap = open / prior close - 1 >= 4%. Volume >= 3 times the prior 20-session average. Close is in the top quarter of the day's range, (close - low) / (high - low) >= 0.75. Enter at that close. Exit at the 7% line on a later close, or at the close of the 5th session after entry.",
+    "V2": "Day 0 is the earnings reaction session. The 3-session abnormal return is the stock's close on day 2 over the close before day 0, minus the same SPY move. Top decile means at or above the 90th percentile of earlier earnings events in the prior 252 sessions, and only after 30 earlier events. The name is not in its own percentile. Enter at the day-2 close if the name is top-vol that day. Exit at the 7% line or the close of the 10th session after entry.",
+    "V3": "Adjusted close above its 200-session average, and either RSI(2) < 5 or the last three adjusted daily returns are each negative and sum to -8% or worse. Enter at that close. Exit at the first later close above the 5-session close average, or the 7% line, or the close of the 5th session, whichever is first.",
+    "V4": "Close at or above the highest raw high of the prior 252 sessions, and volume at least twice the prior 20-session average. Enter at that close. Trail is 7% under the highest close since entry, checked on the daily close, or the close of the 10th session.",
+    "V5": "Two or more of V1-V4 signal the same symbol on the same session. One entry, at that close. Exit at the 7% line or the close of the 5th session."
+  },
+  "book_order": "When more signals than free lots or cash, take the stronger signal first: V1 by gap, V2 by abnormal return, V3 by the more negative three-day return, V4 by volume ratio, V5 by how many rules fired and then by gap. Ties break by symbol. One open lot per symbol. A starter is $450. Cash that cannot fund $450 skips the name.",
+  "excess": "Net trade return minus the equal-weight gross return of that day's top-vol members from the entry close to the exit close. That baseline is the beta control. It is not a position the book holds.",
+  "gate": "A rule goes live only if, on the development window and on the S&P 400 confirm window, mean excess after costs is positive; the development t, clustered by entry week, is at least 2; the median net trade is positive or the profit factor is at least 1.3 in both windows; mean excess stays positive after the best 2% of trades are removed, in both windows; and the book max drawdown is 35% or less in both windows. The live ratchet is reported beside each rule and cannot promote a rule whose stated exit failed. If several pass, each passer is specified. None is retuned after the confirm look.",
+  "ratchet_report": "The paired exit starts the line 7% under entry, moves it to the entry price after a +8% high, trails at 93% of the high after +12%, and sells half at +20%. Fills use the daily close only, so a line cross exits at that close rather than at an unseen intraday price. This column is not a sixth rule.",
+  "datasets": {
+    "dev": "S&P 500 PIT 2010-01-01..2018-12-31 and S&P 400 PIT from its 2011-11-20 seed through 2018-12-31. Fresh $4,700.",
+    "confirm": "S&P 400 PIT 2019-01-01..2025-06-30. This membership window has not been used to score a strategy. One look, after dev, for the five frozen rules. Fresh $4,700.",
+    "contaminated": "S&P 500 PIT 2019-01-01..2025-06-30 was used to search earnings rules and the Phase 5 book. Reported, not the gate.",
+    "spent": "2025-07-01 onward, both indexes. Descriptive only."
+  },
+  "n_rules": 5
+}

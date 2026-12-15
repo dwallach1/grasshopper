@@ -27,6 +27,28 @@ export {
 } from './voices';
 export type { LotSense, SoundedLot, NightfallNote } from './voices';
 export { bootCues, lockOnCue, fillCue, breachCue, hissDb, NEAR_LINE_GAP_SECONDS } from './cues';
+export {
+  openCue,
+  fillTick,
+  lineCue,
+  nearCue,
+  waterlineBreach,
+  claimOnce,
+  tideDrone,
+  drawdownFractionFromPct,
+  waterlineHaptic,
+  waterlineAudible,
+  cueWithinMaster,
+  OPEN_FROM_HZ,
+  OPEN_TO_HZ,
+  OPEN_SECONDS,
+  FILL_TICK_SECONDS,
+  LINE_SECONDS,
+  LINE_ROOT_HZ,
+  TIDE_DRONE_DB,
+  NEAR_LINE_FRACTION,
+} from './waterline';
+export type { SweepCue, FifthCue, WaterlineCueId, OnceClaim } from './waterline';
 export { pinkNoiseSamples, bellImpulse } from './noise';
 export {
   planHaptic,
