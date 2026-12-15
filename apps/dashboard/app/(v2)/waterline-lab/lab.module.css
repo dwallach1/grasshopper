@@ -1,0 +1,38 @@
+.page {
+  min-height: 100dvh;
+  background: oklch(0.115 0.012 255);
+  color: oklch(0.74 0.01 255);
+  font-family: var(--wl-mono, ui-monospace, monospace);
+  padding: max(env(safe-area-inset-top), 24px) 0 24px;
+}
+
+.head,
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0 20px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.foot {
+  color: oklch(0.56 0.012 255);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  margin-top: 12px;
+}
+
+.stage {
+  max-width: 1040px;
+  margin: 28px auto 0;
+}
+
+.note {
+  padding: 0 20px;
+  font-size: 11px;
+}
