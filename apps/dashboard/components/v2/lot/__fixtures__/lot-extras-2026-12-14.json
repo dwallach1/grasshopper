@@ -1,0 +1,170 @@
+{
+  "note": "Read-only SELECT from Supabase xqungxapqicdmboniezz on 2026-12-14 (PT) for the WS4 lot and letter pages: theses, decision_candidates and decision_session_marks for steward quantanamo and the nine symbols in the desk fixture. No writes.",
+  "generated_at": "2026-12-15T04:50:00Z",
+  "theses": [
+    {
+      "id": "neocloud_compute",
+      "name": "Neocloud and GPU compute burst basket",
+      "summary": "Bookmarks point to high-beta AI infrastructure names that can move quickly on capacity, financing, and earnings narratives.",
+      "status": "hardening",
+      "stance": "bullish",
+      "falsifier": "Utilization, contracted backlog, or financing access deteriorates materially.",
+      "time_horizon": "days_to_weeks",
+      "updated_at": "2026-12-11 00:40:48.27905+00"
+    },
+    {
+      "id": "non_earnings_pullback",
+      "name": "Non-earnings swing pullback (QUANTANAMO)",
+      "summary": "Starter-size swing longs in liquid names with no earnings in the next 15 sessions: buy a pullback that holds structure (a rising 20/50-day or a reclaim) on today's tape, not a chase, with a structural line 6–8% below entry. Scored separately from earnings_gap_structure so earnings results stay clean. Opened 2026-12-07 with AAPL and MCO.",
+      "status": "forming",
+      "stance": "bullish",
+      "falsifier": "After 15 or more closed lots, the average net return per lot is at or below zero, or more than half the lots exit at their line.",
+      "time_horizon": "days",
+      "updated_at": "2026-12-07 17:12:16.120301+00"
+    },
+    {
+      "id": "earnings_gap_structure",
+      "name": "Earnings gap structure and missed-swing autopsy",
+      "summary": "2026-10-01 autopsy: ACN mega leftover +15.9% no chase; NKE PM beat then AH dump confirms 9/30 SKIP; BSET day-after +9.8% leftover-no-chase; AYI/MKC soft beats. HOLD NBIS/CODA under recycle_over_exact_tp. PRIMARY Fri/Mon none (gate~52/54). NEXT NFLX 10/20 inv<$65.08. Tests 30–32 killed; #33 queued. Large RTH/AH gaps after earnings (beat + guide/continuity + volume) have a repeating shape. 2026-09-22 autopsy: KBH beat invalidated rates-stress put paper #1 (keep open for Wed RTH exit; no invented AH exit_mid). WOR beat leftover no chase; THO miss≠dump; theme leftovers VKTX/MAZE/BFLY/VICR no chase. CODA hold under 1e966e31 still short of early-TP $11.62. Wed sheet watch-only CTAS/PAYX/GIS/CBRL AM + FUL PM; Thu COST PM. Equities-only to $10k NAV.",
+      "status": "forming",
+      "stance": "bullish",
+      "falsifier": "If ignored small-caps with large EPS surprises stop gapping on unusual volume after RTH size-before-print, or if chasing already-printed 15%+ AH leftovers outperforms front-running the next dated event.",
+      "time_horizon": "days",
+      "updated_at": "2026-12-10 18:28:37.96309+00"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "42dd7b3b-fa52-42ea-b11a-256d4ac1ce39",
+      "decision": "enter",
+      "instrument": "AAPL",
+      "thesis_id": "non_earnings_pullback",
+      "decided_at": "2026-12-07 17:04:57.831714+00",
+      "reason": "Non-earnings pullback starter 1/6: on rising 50d, 3.9% off 52w high, double-bottom support $325.3-325.8; line $325.20 (6.1% below); no earnings in 15 sessions.",
+      "pass_reason": null,
+      "book_price": "346.455",
+      "expected_move": null,
+      "counterfactual_pnl": "-8.005000",
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "quantanamo-nonearnings-20261207-aapl"
+    },
+    {
+      "id": "6e1848bc-9b41-4d44-96da-85963f4f2f23",
+      "decision": "enter",
+      "instrument": "MCO",
+      "thesis_id": "non_earnings_pullback",
+      "decided_at": "2026-12-07 17:05:00.864352+00",
+      "reason": "Non-earnings base-and-reclaim starter 2/6: reclaimed 20d/50d after the 11/17 gap, 11/20 low $465.43 holds; line $465.20 (6.5% below); no earnings in 15 sessions.",
+      "pass_reason": null,
+      "book_price": "497.4478",
+      "expected_move": null,
+      "counterfactual_pnl": "-22.277800",
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "quantanamo-nonearnings-20261207-mco"
+    },
+    {
+      "id": "89a47e96-8fe3-4dc3-b7ba-6c4e1e578f00",
+      "decision": "skip",
+      "instrument": "COST",
+      "thesis_id": null,
+      "decided_at": "2026-12-07 17:07:54.513932+00",
+      "reason": "Excluded: reports earnings 2026-12-10 pm ET, inside the 15-session no-earnings window.",
+      "pass_reason": "Excluded: reports earnings 2026-12-10 pm ET, inside the 15-session no-earnings window.",
+      "book_price": "1107.17",
+      "expected_move": null,
+      "counterfactual_pnl": "-58.980000",
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "quantanamo-nonearnings-20261207-skip-cost"
+    },
+    {
+      "id": "b3725943-fa35-4d71-bb81-04485bab0921",
+      "decision": "skip",
+      "instrument": "AVGO",
+      "thesis_id": null,
+      "decided_at": "2026-12-07 17:07:54.539825+00",
+      "reason": "Excluded: reports earnings 2026-12-09 pm ET, inside the 15-session no-earnings window.",
+      "pass_reason": "Excluded: reports earnings 2026-12-09 pm ET, inside the 15-session no-earnings window.",
+      "book_price": "309.18",
+      "expected_move": null,
+      "counterfactual_pnl": "41.525000",
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "quantanamo-nonearnings-20261207-skip-avgo"
+    },
+    {
+      "id": "a1dc9a3c-30e8-4691-8c48-0f3df3f296a0",
+      "decision": "skip",
+      "instrument": "COST",
+      "thesis_id": "earnings_gap_structure",
+      "decided_at": "2026-12-10 14:40:54.767445+00",
+      "reason": "Capacity: 7 of 8 open lots, one slot left and reserved for the sheet-352 lead PL (6/6, QD 77% off); COST is a low-variance seat filler (3.8% off high, 2.1% mean |d0| vs 3.3% straddle) with nothing to beat PL for the last slot. Re-open only if PL is dropped on the 3pm run-in check",
+      "pass_reason": "Capacity: 7 of 8 open lots, one slot left and reserved for the sheet-352 lead PL (6/6, QD 77% off); COST is a low-variance seat filler (3.8% off high, 2.1% mean |d0| vs 3.3% straddle) with nothing to beat PL for the last slot. Re-open only if PL is dropped on the 3pm run-in check",
+      "book_price": "1079.01",
+      "expected_move": null,
+      "counterfactual_pnl": null,
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "f7b9307e-9598-4f13-93e7-70e4b40cdb65"
+    },
+    {
+      "id": "d049e229-c3e3-4758-ba4e-c7edc16e4871",
+      "decision": "enter",
+      "instrument": "COST",
+      "thesis_id": "earnings_gap_structure",
+      "decided_at": "2026-12-10 20:08:24.381974+00",
+      "reason": "Pre-print starter 5/6 into Thu 12/10 PM Q1 FY27 (6/6 beats, latest margin largest, 4.7% off high, -0.9% day); line $1,005 under 10/30 low; 12/11 straddle 2.78%; EH seat 1/2; slot 8/8. Reopened after PL 3pm skip. Placed by routine after executor deferred.",
+      "pass_reason": null,
+      "book_price": "1070.7885",
+      "expected_move": "0.0278",
+      "counterfactual_pnl": null,
+      "resolved_outcome": null,
+      "source_table": "direct",
+      "source_id": "2870fd2d-36c4-40f5-9cff-4c077ed83301"
+    }
+  ],
+  "decision_session_marks": [
+    {
+      "decision_id": "89a47e96-8fe3-4dc3-b7ba-6c4e1e578f00",
+      "sessions": 1,
+      "session_date": "2026-12-08",
+      "close": "1085.8599853515625",
+      "source": "yahoo_chart",
+      "observed_at": "2026-12-08 21:00:00+00"
+    },
+    {
+      "decision_id": "89a47e96-8fe3-4dc3-b7ba-6c4e1e578f00",
+      "sessions": 5,
+      "session_date": "2026-12-14",
+      "close": "1036.56005859375",
+      "source": "yahoo_chart",
+      "observed_at": "2026-12-14 21:00:00+00"
+    },
+    {
+      "decision_id": "a1dc9a3c-30e8-4691-8c48-0f3df3f296a0",
+      "sessions": 1,
+      "session_date": "2026-12-11",
+      "close": "1048.8800048828125",
+      "source": "yahoo_chart",
+      "observed_at": "2026-12-11 21:00:00+00"
+    },
+    {
+      "decision_id": "b3725943-fa35-4d71-bb81-04485bab0921",
+      "sessions": 1,
+      "session_date": "2026-12-08",
+      "close": "312.0400085449219",
+      "source": "yahoo_chart",
+      "observed_at": "2026-12-08 21:00:00+00"
+    },
+    {
+      "decision_id": "b3725943-fa35-4d71-bb81-04485bab0921",
+      "sessions": 5,
+      "session_date": "2026-12-14",
+      "close": "348.1199951171875",
+      "source": "yahoo_chart",
+      "observed_at": "2026-12-14 21:00:00+00"
+    }
+  ]
+}
