@@ -1,0 +1,109 @@
+{
+  "rules": {
+    "E1": {
+      "signals": 1071,
+      "with_path": 935,
+      "taken": 523,
+      "summary": {
+        "n": 523,
+        "n_excess": 523,
+        "mean_net": -0.00028618836551402437,
+        "median_net": -0.004590849424694809,
+        "mean_excess": -0.006413780753327626,
+        "mean_excess_drop_top2pct": -0.013188977620856962,
+        "t": -1.8695871158684056,
+        "profit_factor": 0.9904327751145074
+      },
+      "book": {
+        "end": 3543.0659995238193,
+        "cagr": -0.030948302626373825,
+        "max_drawdown": -0.41295371504145906
+      },
+      "pass_part": false,
+      "pass_dev": false
+    },
+    "E2": {
+      "signals": 514,
+      "with_path": 459,
+      "taken": 299,
+      "summary": {
+        "n": 299,
+        "n_excess": 299,
+        "mean_net": -0.00040467949142858063,
+        "median_net": 0.000534779969897081,
+        "mean_excess": -0.00752912501825701,
+        "mean_excess_drop_top2pct": -0.011312724912419029,
+        "t": -2.25510807706464,
+        "profit_factor": 0.9842581354131388
+      },
+      "book": {
+        "end": 4039.135623738607,
+        "cagr": -0.01671735012314124,
+        "max_drawdown": -0.23099136466684445
+      },
+      "pass_part": false,
+      "pass_dev": false
+    },
+    "E3": {
+      "signals": 556,
+      "with_path": 548,
+      "taken": 382,
+      "summary": {
+        "n": 382,
+        "n_excess": 382,
+        "mean_net": -0.00014573482297291135,
+        "median_net": -0.0007319494313190705,
+        "mean_excess": -0.0050242420316888945,
+        "mean_excess_drop_top2pct": -0.008787105446751901,
+        "t": -1.7366597967275907,
+        "profit_factor": 0.9942609349169557
+      },
+      "book": {
+        "end": 3389.3580496209884,
+        "cagr": -0.03571818460146503,
+        "max_drawdown": -0.3547784065027515
+      },
+      "pass_part": false,
+      "pass_dev": false
+    },
+    "E5": {
+      "signals": 416,
+      "with_path": 407,
+      "taken": 269,
+      "summary": {
+        "n": 269,
+        "n_excess": 269,
+        "mean_net": 0.003942242769650622,
+        "median_net": 0.002113106970508602,
+        "mean_excess": -0.005623633991927367,
+        "mean_excess_drop_top2pct": -0.013867747693035075,
+        "t": -0.9651553644107164,
+        "profit_factor": 1.1435887439382224
+      },
+      "book": {
+        "end": 4762.023004015804,
+        "cagr": 0.0014596244045199658,
+        "max_drawdown": -0.2588868017892597
+      },
+      "pass_part": false,
+      "pass_dev": false
+    },
+    "E4": {
+      "signals": 0,
+      "note": "not scored: authorization text was not retrieved, so the 5% of market cap test was not applied"
+    }
+  },
+  "skipped_without_acceptance": null,
+  "missing": [
+    {
+      "index": "sp500",
+      "members": 693,
+      "missing_bars": 229
+    },
+    {
+      "index": "sp400",
+      "members": 753,
+      "missing_bars": 361
+    }
+  ]
+}
