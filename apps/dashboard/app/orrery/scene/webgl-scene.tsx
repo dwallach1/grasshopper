@@ -3,6 +3,7 @@
 import { PerformanceMonitor } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
+import { AgXToneMapping } from 'three';
 
 import type { LadderLevel, OrreryRenderer, OrreryWorld, RenderTier } from '../../../lib/orrery';
 import { IPHONE_BUDGET } from '../../../lib/orrery';
@@ -36,12 +37,15 @@ export function WebGLSky(props: WebProps) {
   return (
     <>
       <Canvas
-        flat
-        dpr={props.tier === 'low' ? 1 : [1, cap]}
-        frameloop={props.reduced || props.tier === 'low' ? 'demand' : 'always'}
-        camera={{ position: [0, 6, 14], fov: 42, near: 0.08, far: 80 }}
+        dpr={props.tier === 'low' ? [1, 1.25] : [1, cap]}
+        frameloop={props.reduced ? 'demand' : 'always'}
+        camera={{ position: [0.2, 7.2, 18], fov: 30, near: 0.08, far: 90 }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = AgXToneMapping;
+          gl.toneMappingExposure = 1.08;
+        }}
         gl={props.renderer === 'webgpu' ? (canvasProps) => mountWebGPU(canvasProps.canvas, props.onFlat) : {
-          antialias: false,
+          antialias: true,
           alpha: false,
           powerPreference: 'high-performance',
         }}
@@ -70,7 +74,7 @@ export function WebGLSky(props: WebProps) {
         />
       </Canvas>
       <div className="orrery-labels">
-        {props.labels.map((label) => (
+        {props.labels.filter((label) => !label.id.startsWith('system:')).map((label) => (
           <button
             key={label.id}
             type="button"

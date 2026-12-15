@@ -24,39 +24,35 @@
 
 .orrery-label {
   position: absolute;
-  transform: translate(-50%, -130%);
+  transform: translate(-50%, -140%);
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
-  color: #e8ecf4;
-  font: 12px/1.2 "IBM Plex Mono", ui-monospace, monospace;
-  letter-spacing: 0.01em;
+  color: rgba(232, 236, 244, 0.82);
+  font: 11px/1.2 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   pointer-events: auto;
   cursor: pointer;
-  text-shadow: 0 1px 2px #05060a;
   white-space: nowrap;
 }
 
-.orrery-label.is-system {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .orrery-label.is-missing {
-  color: #8a93a6;
+  color: rgba(138, 147, 166, 0.9);
 }
 
 .orrery-readout {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  max-width: 420px;
-  padding: 12px 14px;
-  background: #0b0e16;
-  border: 1px solid #1c2230;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-width: 360px;
+  padding: 16px 18px 14px;
+  background: rgba(11, 14, 22, 0.62);
+  border: 1px solid rgba(232, 236, 244, 0.08);
+  border-radius: 18px;
+  backdrop-filter: blur(18px);
   color: #e8ecf4;
   pointer-events: auto;
 }
@@ -91,8 +87,8 @@
 
 .orrery-banner {
   position: absolute;
-  top: 10px;
-  left: 12px;
+  top: 78px;
+  left: 16px;
   z-index: 2;
   margin: 0;
   color: #8a93a6;

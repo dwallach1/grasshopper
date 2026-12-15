@@ -1,8 +1,10 @@
 'use client';
 
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { damp3 } from 'maath/easing';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -13,7 +15,7 @@ import {
   SRGBColorSpace,
   Vector3,
   type Camera,
-  type MeshBasicMaterial,
+  type MeshPhysicalMaterial,
   type Points,
 } from 'three';
 
@@ -30,13 +32,14 @@ import type { BooksStewardSlug } from '../../../lib/steward-books';
 
 import type { SceneLabel } from './labels';
 import { PALETTE, hueColor } from './palette';
+import { Grade, Studio } from './grade';
+import { StarRig } from './stars';
 
 const PLANETS = 160;
 const GHOSTS = 200;
 const MEMORY = 400;
 const RINGS = 320;
 const MOONS = 80;
-const DEPLOY = 96;
 const EMBERS = 256;
 const CASH = 180;
 
@@ -72,19 +75,18 @@ export function SkyContent(props: SkyProps) {
   const moonRef = useRef<InstancedMesh>(null);
   const ghostRef = useRef<InstancedMesh>(null);
   const memoryRef = useRef<InstancedMesh>(null);
-  const starRef = useRef<InstancedMesh>(null);
   const horizonRef = useRef<InstancedMesh>(null);
-  const deployRef = useRef<InstancedMesh>(null);
   const emberRef = useRef<Points>(null);
   const cashRef = useRef<Points>(null);
-  const solidMat = useRef<MeshBasicMaterial>(null);
-  const hollowMat = useRef<MeshBasicMaterial>(null);
+  const solidMat = useRef<MeshPhysicalMaterial>(null);
+  const hollowMat = useRef<MeshPhysicalMaterial>(null);
   const order = useRef<{ solid: string[]; hollow: string[]; hatch: string[] }>({ solid: [], hollow: [], hatch: [] });
   const springs = useRef(new Map<string, Spring>());
   const dummy = useMemo(() => new Object3D(), []);
   const color = useMemo(() => new Color(), []);
   const scratch = useMemo(() => new Vector3(), []);
   const hatch = useHatch();
+  const sprite = useSoftSprite();
   const cash = useMemo(() => cashCloud(props.world), [props.world]);
   const flight = useRef({ key: '', from: new Vector3(), to: new Vector3(), lookFrom: new Vector3(), lookTo: new Vector3(), started: 0 });
 
@@ -108,14 +110,12 @@ export function SkyContent(props: SkyProps) {
       split: splitRef.current,
       moons: moonRef.current,
     });
-    stepStars(state, clock.elapsedTime, reduced, dummy, color, starRef.current, horizonRef.current);
+    stepStars(state, clock.elapsedTime, reduced, dummy, color, null, horizonRef.current);
     stepMemory(state, dummy, color, memoryRef.current);
     stepGhosts(state, dummy, color, ghostRef.current);
-    stepDeploy(state, dummy, deployRef.current);
     stepEmbers(state, clock.elapsedTime, emberRef.current, scratch);
     if (solidMat.current) solidMat.current.wireframe = state.level === 'row';
-    if (hollowMat.current) hollowMat.current.wireframe = true;
-    aimCamera(state, clock.elapsedTime, camera, size.width, size.height, flight.current, scratch);
+    aimCamera(state, camera, size.width, size.height, flight.current, scratch, Math.min(delta, 0.05));
     projectLabels(state, camera, size.width, size.height, scratch);
     if (state.view !== 'compare') gl.setScissorTest(false);
   });
@@ -123,64 +123,62 @@ export function SkyContent(props: SkyProps) {
   return (
     <>
       <color attach="background" args={[PALETTE.void]} />
-      <instancedMesh ref={starRef} args={[undefined, undefined, 3]} frustumCulled={false}>
-        <sphereGeometry args={[0.22, 16, 12]} />
-        <meshBasicMaterial toneMapped={false} />
-      </instancedMesh>
+      <ambientLight intensity={0.18} />
+      <Studio />
+      <Suspense fallback={null}>
+        <StarRig world={props.world} visible={props.view !== 'mind'} />
+      </Suspense>
       <instancedMesh ref={horizonRef} args={[undefined, undefined, 3]} frustumCulled={false}>
-        <torusGeometry args={[1, 0.012, 6, 64]} />
-        <meshBasicMaterial toneMapped={false} />
+        <torusGeometry args={[1, 0.0075, 12, 256]} />
+        <meshStandardMaterial emissive={PALETTE.horizon} emissiveIntensity={3.2} color={PALETTE.horizon} roughness={0.25} metalness={0.2} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={solidRef} args={[undefined, undefined, PLANETS]} frustumCulled={false} onClick={(event) => pick(event.instanceId, order.current.solid, propsRef.current.onSelect, () => event.stopPropagation())}>
-        <sphereGeometry args={[0.085, 12, 8]} />
-        <meshBasicMaterial ref={solidMat} toneMapped={false} />
+        <sphereGeometry args={[1, 64, 40]} />
+        <meshPhysicalMaterial ref={solidMat} roughness={0.18} metalness={0.42} clearcoat={1} clearcoatRoughness={0.08} iridescence={0.7} iridescenceIOR={1.3} envMapIntensity={1.2} />
       </instancedMesh>
       <instancedMesh ref={hollowRef} args={[undefined, undefined, PLANETS]} frustumCulled={false} onClick={(event) => pick(event.instanceId, order.current.hollow, propsRef.current.onSelect, () => event.stopPropagation())}>
-        <sphereGeometry args={[0.085, 10, 8]} />
-        <meshBasicMaterial ref={hollowMat} wireframe toneMapped={false} />
+        <sphereGeometry args={[1, 48, 32]} />
+        <meshPhysicalMaterial ref={hollowMat} transmission={0.92} thickness={0.55} roughness={0.06} metalness={0.05} iridescence={1} iridescenceIOR={1.4} ior={1.45} transparent opacity={0.92} envMapIntensity={1.4} />
       </instancedMesh>
       <instancedMesh ref={hatchRef} args={[undefined, undefined, PLANETS]} frustumCulled={false} onClick={(event) => pick(event.instanceId, order.current.hatch, propsRef.current.onSelect, () => event.stopPropagation())}>
-        <sphereGeometry args={[0.08, 10, 8]} />
-        <meshBasicMaterial map={hatch ?? undefined} color={PALETTE.nosignal} toneMapped={false} />
+        <sphereGeometry args={[1, 40, 28]} />
+        <meshPhysicalMaterial map={hatch ?? undefined} color={PALETTE.nosignal} roughness={0.92} metalness={0} envMapIntensity={0.2} />
       </instancedMesh>
       <instancedMesh ref={ringRef} args={[undefined, undefined, RINGS]} frustumCulled={false}>
-        <torusGeometry args={[1, 0.14, 6, 24]} />
-        <meshBasicMaterial color={PALETTE.horizon} toneMapped={false} />
+        <torusGeometry args={[1, 0.045, 16, 64]} />
+        <meshStandardMaterial color={PALETTE.horizon} emissive={PALETTE.horizon} emissiveIntensity={2.2} toneMapped={false} roughness={0.3} />
       </instancedMesh>
       <instancedMesh ref={splitRef} args={[undefined, undefined, PLANETS]} frustumCulled={false}>
-        <torusGeometry args={[1, 0.14, 6, 20, Math.PI * 1.35]} />
-        <meshBasicMaterial color={PALETTE.horizon} toneMapped={false} />
+        <torusGeometry args={[1, 0.04, 12, 48, Math.PI * 1.35]} />
+        <meshStandardMaterial color={PALETTE.horizon} emissive={PALETTE.horizon} emissiveIntensity={2.2} toneMapped={false} roughness={0.3} />
       </instancedMesh>
       <instancedMesh ref={moonRef} args={[undefined, undefined, MOONS]} frustumCulled={false}>
-        <sphereGeometry args={[0.028, 8, 6]} />
-        <meshBasicMaterial color={PALETTE.starlight} toneMapped={false} />
+        <sphereGeometry args={[1, 24, 16]} />
+        <meshPhysicalMaterial color={PALETTE.starlight} roughness={0.22} metalness={0.6} clearcoat={1} />
       </instancedMesh>
       <instancedMesh ref={memoryRef} args={[undefined, undefined, MEMORY]} frustumCulled={false}>
-        <sphereGeometry args={[0.035, 6, 5]} />
-        <meshBasicMaterial toneMapped={false} />
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial emissive="#ffffff" emissiveIntensity={2.4} toneMapped={false} roughness={0.4} />
       </instancedMesh>
       <instancedMesh ref={ghostRef} args={[undefined, undefined, GHOSTS]} frustumCulled={false}>
-        <sphereGeometry args={[0.07, 8, 6]} />
-        <meshBasicMaterial transparent opacity={0.45} depthWrite={false} wireframe toneMapped={false} />
+        <sphereGeometry args={[1, 32, 24]} />
+        <meshPhysicalMaterial transparent opacity={0.38} transmission={0.72} thickness={0.3} roughness={0.12} depthWrite={false} />
       </instancedMesh>
-      <instancedMesh ref={deployRef} args={[undefined, undefined, DEPLOY]} frustumCulled={false}>
-        <boxGeometry args={[0.045, 0.02, 0.045]} />
-        <meshBasicMaterial color={PALETTE.ion} toneMapped={false} />
-      </instancedMesh>
-      <points ref={emberRef} frustumCulled={false} visible={props.tier !== 'low' && props.view === 'sky'}>
+      <points ref={emberRef} frustumCulled={false} visible={props.view === 'sky' && !props.reduced}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[new Float32Array(EMBERS * 3), 3]} />
         </bufferGeometry>
-        <pointsMaterial color={PALETTE.ember} size={0.035} toneMapped={false} depthWrite={false} />
+        <pointsMaterial map={sprite ?? undefined} color={PALETTE.ember} size={0.08} transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} sizeAttenuation />
       </points>
       <points ref={cashRef} frustumCulled={false}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[new Float32Array(CASH * 3), 3]} />
         </bufferGeometry>
-        <pointsMaterial color={PALETTE.dust} size={0.03} toneMapped={false} />
+        <pointsMaterial map={sprite ?? undefined} color={PALETTE.dust} size={0.035} transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} sizeAttenuation />
       </points>
       <NebulaBodies world={props.world} view={props.view} />
       <NebulaFilaments world={props.world} view={props.view} />
+      <Grade tier={props.tier} enabled={props.view !== 'compare' && !props.reduced} />
       {props.view === 'compare' ? <ComparePass world={props.world} /> : null}
     </>
   );
@@ -278,7 +276,7 @@ function stepPlanets(
       : 1;
     const scale = planet.scale * pulse;
     const selected = planet.id === state.selectedId ? 1.25 : 1;
-    const bodyScale = 0.085 * scale * selected;
+    const bodyScale = 0.062 * scale * selected;
     dummy.position.set(world.x, world.y, world.z);
     dummy.scale.setScalar(bodyScale);
     dummy.rotation.set(0, 0, 0);
@@ -315,7 +313,7 @@ function stepPlanets(
       const orbit = bodyScale * (3.2 - close * 1.4);
       const ang = spring.angle + elapsed * 0.4;
       dummy.position.set(world.x + Math.sin(ang) * orbit, world.y + 0.04, world.z + Math.cos(ang) * orbit);
-      dummy.scale.setScalar(0.55);
+      dummy.scale.setScalar(bodyScale * 0.32);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       meshes.moons?.setMatrixAt(moon, dummy.matrix);
@@ -384,7 +382,7 @@ function stepMemory(state: SkyProps, dummy: Object3D, color: Color, mesh: Instan
   state.world.memory.slice(0, MEMORY).forEach((star, index) => {
     const measured = star.brightness.state === 'stored' && star.brightness.value !== null;
     dummy.position.set(star.point.x, star.point.y, star.point.z);
-    dummy.scale.setScalar(show ? (measured ? 0.45 + (star.brightness.value ?? 0) * 1.4 : 0.35) : 0.0001);
+    dummy.scale.setScalar(show ? (measured ? 0.018 + (star.brightness.value ?? 0) * 0.03 : 0.012) : 0.0001);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     mesh?.setMatrixAt(index, dummy.matrix);
@@ -399,7 +397,7 @@ function stepGhosts(state: SkyProps, dummy: Object3D, color: Color, mesh: Instan
   const ghosts = state.showGhosts && state.world.ghosts.feed === 'stored' ? state.world.ghosts.ghosts : [];
   ghosts.slice(0, GHOSTS).forEach((ghost, index) => {
     dummy.position.set(ghost.world.x, ghost.world.y, ghost.world.z);
-    dummy.scale.setScalar(state.view === 'mind' ? 0.0001 : 0.7);
+    dummy.scale.setScalar(state.view === 'mind' ? 0.0001 : 0.048);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     mesh?.setMatrixAt(index, dummy.matrix);
@@ -418,29 +416,25 @@ function stepGhosts(state: SkyProps, dummy: Object3D, color: Color, mesh: Instan
   touch(mesh);
 }
 
-function stepDeploy(state: SkyProps, dummy: Object3D, mesh: InstancedMesh | null) {
-  let index = 0;
-  const show = state.view !== 'mind';
-  for (const system of state.world.systems) {
-    const ratio = system.deployed.state === 'stored' && system.deployed.value !== null ? system.deployed.value : null;
-    const lit = ratio === null ? 0 : Math.min(32, Math.round(Math.min(Math.max(ratio, 0), 1) * 32));
-    for (let step = 0; step < 32 && index < DEPLOY; step += 1) {
-      const angle = -Math.PI / 2 + (step / 32) * Math.PI * 2;
-      const on = show && step < lit;
-      dummy.position.set(
-        system.origin.x + Math.sin(angle) * 0.72,
-        on ? system.origin.y : -40,
-        system.origin.z + Math.cos(angle) * 0.72,
-      );
-      dummy.scale.setScalar(on ? 1 : 0.0001);
-      dummy.rotation.set(0, -angle, 0);
-      dummy.updateMatrix();
-      mesh?.setMatrixAt(index, dummy.matrix);
-      index += 1;
-    }
-  }
-  for (; index < DEPLOY; index += 1) hide(mesh, index, dummy);
-  touch(mesh);
+function useSoftSprite(): CanvasTexture | null {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const paint = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    paint.addColorStop(0, 'rgba(255,255,255,1)');
+    paint.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+    paint.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = paint;
+    ctx.fillRect(0, 0, 64, 64);
+    const next = new CanvasTexture(canvas);
+    next.colorSpace = SRGBColorSpace;
+    return next;
+  }, []);
+  useEffect(() => () => texture?.dispose(), [texture]);
+  return texture;
 }
 
 function stepEmbers(state: SkyProps, elapsed: number, mesh: Points | null, scratch: Vector3) {
@@ -460,7 +454,7 @@ function stepEmbers(state: SkyProps, elapsed: number, mesh: Points | null, scrat
     scratch.set(planet.world.x - system.origin.x, 0, planet.world.z - system.origin.z);
     if (scratch.lengthSq() < 1e-6) continue;
     scratch.normalize();
-    for (let n = 0; n < 12 && index < EMBERS; n += 1) {
+    for (let n = 0; n < 5 && index < EMBERS; n += 1) {
       const along = ((n / 12) + (elapsed * 0.15) % 1) * 0.7;
       array[index * 3] = planet.world.x + scratch.x * along;
       array[index * 3 + 1] = (n % 3) * 0.02;
@@ -477,29 +471,27 @@ function stepEmbers(state: SkyProps, elapsed: number, mesh: Points | null, scrat
 
 function aimCamera(
   state: SkyProps,
-  elapsed: number,
   camera: Camera,
   width: number,
   height: number,
   flight: { key: string; from: Vector3; to: Vector3; lookFrom: Vector3; lookTo: Vector3; started: number },
   scratch: Vector3,
+  delta: number,
 ) {
   if (state.view === 'compare') return;
   const target = lookTarget(state);
-  const distance = state.view === 'mind' ? 8 : state.distance;
+  const distance = state.view === 'mind' ? 9.2 : state.distance;
   const pose = cameraPosition(target, distance, state.azimuth, state.polar);
-  const key = `${state.view}:${target.x.toFixed(2)}:${target.z.toFixed(2)}:${distance.toFixed(2)}:${state.azimuth.toFixed(2)}`;
-  if (flight.key !== key) {
-    flight.key = key;
-    flight.from.copy(camera.position);
-    flight.lookFrom.copy(scratch);
-    flight.to.set(pose.x, pose.y, pose.z);
-    flight.lookTo.set(target.x, target.y, target.z);
-    flight.started = elapsed;
+  flight.to.set(pose.x, pose.y, pose.z);
+  flight.lookTo.set(target.x, target.y, target.z);
+  if (state.reduced) {
+    camera.position.copy(flight.to);
+    flight.lookFrom.copy(flight.lookTo);
+  } else {
+    damp3(camera.position, flight.to, 0.34, delta);
+    damp3(flight.lookFrom, flight.lookTo, 0.34, delta);
   }
-  const t = state.reduced || state.tier === 'low' ? 1 : Math.min(1, (elapsed - flight.started) / 1.1);
-  camera.position.lerpVectors(flight.from, flight.to, t);
-  scratch.lerpVectors(flight.lookFrom, flight.lookTo, t);
+  scratch.copy(flight.lookFrom);
   camera.lookAt(scratch);
   const aspect = width / Math.max(height, 1);
   if (camera instanceof PerspectiveCamera && camera.aspect !== aspect) {

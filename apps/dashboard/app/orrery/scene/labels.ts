@@ -3,7 +3,7 @@ import type { OrreryWorld } from '../../../lib/orrery';
 import type { LadderLevel } from '../../../lib/orrery';
 import type { BooksStewardSlug } from '../../../lib/steward-books';
 
-import { planetCaption, systemCaption } from '../../../lib/orrery';
+import { planetCaption } from '../../../lib/orrery';
 
 export type SceneLabel = {
   readonly id: string;
@@ -24,20 +24,7 @@ export function sceneLabels(
 ): SceneLabel[] {
   const labels: SceneLabel[] = [];
   const deep = level === 'planet' || level === 'day' || level === 'fill' || level === 'row';
-  const systems = deep && focus
-    ? world.systems.filter((system) => system.slug === focus)
-    : level === 'system' && focus
-      ? world.systems.filter((system) => system.slug === focus)
-      : world.systems;
-  for (const system of systems) {
-    labels.push({
-      id: `system:${system.slug}`,
-      text: systemCaption(system),
-      x: system.origin.x,
-      y: system.origin.y + 0.42,
-      z: system.origin.z,
-    });
-  }
+  if (level === 'galaxy' && !selectedId) return labels;
   const pool = world.planets.filter((planet) => (focus && (deep || level === 'system') ? planet.steward === focus : true));
   const picked = selectedId ? pool.find((planet) => planet.id === selectedId) : undefined;
   const ranked = deep && picked
