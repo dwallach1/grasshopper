@@ -1,0 +1,37 @@
+{
+  "spec_id": "C5.0",
+  "frozen_at": "2026-12-15T03:10:00+00:00",
+  "git_commit_of_code": "081870cc65034c6ea97dde1df3477736b1d9d550",
+  "question": "Does a SPY core plus the live earnings bundle beat the bundle alone on a $4,700 cash account?",
+  "excluded": ["PLTR"],
+  "account": {
+    "start_equity": 4700,
+    "cash_yield": 0,
+    "margin": false,
+    "fractional_shares": true,
+    "max_satellite_lots": 8,
+    "max_new_satellites_per_week": 6,
+    "max_deployed": 0.9,
+    "cost_bp_per_side": 8
+  },
+  "bundle": "The phase-3 owner bundle already measured: 6-of-6 year-ago diluted EPS beats, skip a prior-session run-up of 5% or more, enter at the pre-news close, sell a red open when the year-ago change is positive and the reaction open is below that close, otherwise the 7% ratchet for 15 sessions. A missing input skips the name.",
+  "score_for_D": "The live sheet has no continuous score among names that already pass 6-of-6. The pre-registered score is the year-ago diluted EPS change the bundle already uses, (eps - eps four quarters earlier) / abs(prior), known only after the 45-day frame lag. A setup is top decile when that change is at or above the 90th percentile of bundle candidates in the prior 252 sessions, and only once 30 earlier candidates exist. Today's name is not in its own percentile. A missing change is not top decile.",
+  "variants": {
+    "A": "Buy SPY with 100% of cash on the first session. Hold. No satellites.",
+    "B": "Live bundle only. Cash earns nothing between trades. Each new lot targets 90% of equity divided by 8.",
+    "C50": "Resting core is 50% of equity in SPY. Satellite room is 40% of equity, split across up to 8 lots. A satellite is funded from cash, and from SPY only down to the 50% floor.",
+    "C70": "Same as C50 with a 70% SPY floor and 20% satellite room.",
+    "D50": "C50, and a satellite is taken only when its score is top decile.",
+    "D70": "C70, and a satellite is taken only when its score is top decile."
+  },
+  "rebalance": "On the first session of each month, and on the first session, set SPY to the core floor without spending more cash than is available and without selling SPY below the floor. Satellite exits return to cash and are not required to rebuild SPY until the next rebalance, except that the floor is refilled then.",
+  "fills": "Stock entry and exit prices are the phase-4 bundle prices. SPY trades at that session's close. Each fill pays 8 bp.",
+  "metrics": ["cagr", "max_drawdown", "sharpe_rf0_daily", "worst_month", "turnover", "short_term_gain_share"],
+  "datasets": {
+    "dev": "SP500 point-in-time 2010-01-01..2018-12-31, fresh $4,700",
+    "second": "SP500 point-in-time 2019-01-01..2025-06-30, fresh $4,700. This window was already used to search earnings rules. It is a second check, not a clean confirmation.",
+    "holdout_descriptive": "2025-07-01 onward, fresh $4,700. Spent. Reported, not used to choose."
+  },
+  "gate": "C50, C70, D50, or D70 replaces B only if its Sharpe and its CAGR both beat B on dev and both beat B on the second period. A is the benchmark, not a candidate to replace B. The spent holdout cannot promote a variant. If none beat B on both periods, the live book stays the live book.",
+  "n_variants": 6
+}

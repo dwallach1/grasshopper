@@ -306,12 +306,37 @@ def fetch_dev() -> None:
     }), flush=True)
 
 
+def fetch_later() -> None:
+    """Prices and filings for the 2019-06/2025 second check and the spent holdout."""
+    membership = Membership("sp500")
+    symbols = membership.ever(date(2019, 1, 1), date(2026, 12, 14))
+    symbols = [symbol for symbol in symbols if symbol not in {"SPY", *ETFS}]
+    print(json.dumps({"event": "universe", "symbols": len(symbols), "window": "later"}), flush=True)
+    tickers = company_tickers(CACHE)
+    prices = fetch_prices([*ETFS, *symbols], date(2018, 1, 1), date(2026, 12, 16))
+    save_prices(prices, STORE / "later_prices.parquet")
+    filings, sic = fetch_filings(symbols, tickers)
+    _write_jsonl(STORE / "later_filings.jsonl", filings)
+    (STORE / "later_sic.json").write_text(json.dumps(sic))
+    frames = fetch_frames(2016, 2026)
+    _write_jsonl(STORE / "later_frames.jsonl", frames)
+    print(json.dumps({
+        "event": "later_fetch_done",
+        "prices": len(prices),
+        "filings": len(filings),
+        "frames": len(frames),
+    }), flush=True)
+
+
 def main(argv=None) -> int:
     command = (argv or sys.argv[1:])[:1]
     if command == ["dev"]:
         fetch_dev()
         return 0
-    print(json.dumps({"error": "use dev. confirmation is fetched only after a dev gate passes"}))
+    if command == ["later"]:
+        fetch_later()
+        return 0
+    print(json.dumps({"error": "use dev or later"}))
     return 1
 
 

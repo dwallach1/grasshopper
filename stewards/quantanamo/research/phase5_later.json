@@ -1,0 +1,194 @@
+{
+  "sha256": "c7d9a8f80a9b67fdd26ef0e16467e29692312d5eefd1f5daef1998a64c2a05fa",
+  "second": {
+    "window": "second",
+    "events": 1035,
+    "variants": {
+      "A": {
+        "variant": "A",
+        "start": 4700.0,
+        "end": 11597.94432528062,
+        "cagr": 0.14929309952250058,
+        "max_drawdown": -0.3410474689324394,
+        "sharpe": 0.7876274903369511,
+        "worst_month": -0.12998720210699632,
+        "turnover": 0.09267994435975502,
+        "short_term_gain_share": null,
+        "buys": 0,
+        "n_days": 1632
+      },
+      "B": {
+        "variant": "B",
+        "start": 4700.0,
+        "end": 5462.064477873008,
+        "cagr": 0.02341805227633853,
+        "max_drawdown": -0.24360801081918682,
+        "sharpe": 0.2893221215618349,
+        "worst_month": -0.06222667558008732,
+        "turnover": 22.03464834241868,
+        "short_term_gain_share": 1.0,
+        "buys": 635,
+        "n_days": 1632
+      },
+      "C50": {
+        "variant": "C50",
+        "start": 4700.0,
+        "end": 8059.453117405046,
+        "cagr": 0.08662438456996191,
+        "max_drawdown": -0.21546288467803942,
+        "sharpe": 0.7303404800748342,
+        "worst_month": -0.0690370406190356,
+        "turnover": 9.889393103561755,
+        "short_term_gain_share": 1.0,
+        "buys": 635,
+        "n_days": 1632
+      },
+      "C70": {
+        "variant": "C70",
+        "start": 4700.0,
+        "end": 9320.18509817443,
+        "cagr": 0.11122717936340387,
+        "max_drawdown": -0.26220876730787923,
+        "sharpe": 0.775062632669291,
+        "worst_month": -0.09257920786220197,
+        "turnover": 5.010370715305003,
+        "short_term_gain_share": 1.0,
+        "buys": 635,
+        "n_days": 1632
+      },
+      "D50": {
+        "variant": "D50",
+        "start": 4700.0,
+        "end": 7062.246679308053,
+        "cagr": 0.06473807800932474,
+        "max_drawdown": -0.19007250647686813,
+        "sharpe": 0.6643012304984017,
+        "worst_month": -0.06379535306989259,
+        "turnover": 1.7824520663241488,
+        "short_term_gain_share": 1.0,
+        "buys": 105,
+        "n_days": 1632
+      },
+      "D70": {
+        "variant": "D70",
+        "start": 4700.0,
+        "end": 8734.013436530819,
+        "cagr": 0.10016298755582054,
+        "max_drawdown": -0.25033782063356735,
+        "sharpe": 0.7464389145969244,
+        "worst_month": -0.09001378351610556,
+        "turnover": 0.974315471843989,
+        "short_term_gain_share": 1.0,
+        "buys": 105,
+        "n_days": 1632
+      }
+    }
+  },
+  "holdout": {
+    "window": "holdout",
+    "events": 339,
+    "variants": {
+      "A": {
+        "variant": "A",
+        "start": 4700.0,
+        "end": 5302.842379231361,
+        "cagr": 0.08655314511844203,
+        "max_drawdown": -0.11459526655375551,
+        "sharpe": 0.6615130827729747,
+        "worst_month": -0.05196863494571724,
+        "turnover": 0.603799655099302,
+        "short_term_gain_share": null,
+        "buys": 0,
+        "n_days": 367
+      },
+      "B": {
+        "variant": "B",
+        "start": 4700.0,
+        "end": 4216.345351981989,
+        "cagr": -0.07197496880868948,
+        "max_drawdown": -0.14801114122892955,
+        "sharpe": -0.6047463251847242,
+        "worst_month": -0.04398702073736582,
+        "turnover": 26.173572896486824,
+        "short_term_gain_share": 1.0,
+        "buys": 170,
+        "n_days": 367
+      },
+      "C50": {
+        "variant": "C50",
+        "start": 4700.0,
+        "end": 4767.770458220894,
+        "cagr": 0.009896142266414332,
+        "max_drawdown": -0.09004515593040385,
+        "sharpe": 0.15270296956209345,
+        "worst_month": -0.045528392724690114,
+        "turnover": 12.100228871476412,
+        "short_term_gain_share": 1.0,
+        "buys": 170,
+        "n_days": 367
+      },
+      "C70": {
+        "variant": "C70",
+        "start": 4700.0,
+        "end": 5002.454793966611,
+        "cagr": 0.04383226764154324,
+        "max_drawdown": -0.09157482868169553,
+        "sharpe": 0.45331851080931945,
+        "worst_month": -0.046148187833723875,
+        "turnover": 6.3649257361053,
+        "short_term_gain_share": 1.0,
+        "buys": 170,
+        "n_days": 367
+      },
+      "D50": {
+        "variant": "D50",
+        "start": 4700.0,
+        "end": 4694.280175819771,
+        "cagr": -0.0008372652189673202,
+        "max_drawdown": -0.10405779095452217,
+        "sharpe": 0.03653131288080284,
+        "worst_month": -0.03598358510295707,
+        "turnover": 3.35067719919971,
+        "short_term_gain_share": 1.0,
+        "buys": 43,
+        "n_days": 367
+      },
+      "D70": {
+        "variant": "D70",
+        "start": 4700.0,
+        "end": 4964.192155494234,
+        "cagr": 0.038333845981061376,
+        "max_drawdown": -0.09957913332688373,
+        "sharpe": 0.41754470224100504,
+        "worst_month": -0.03879660387855621,
+        "turnover": 1.9823632158295936,
+        "short_term_gain_share": 1.0,
+        "buys": 43,
+        "n_days": 367
+      }
+    }
+  },
+  "gate": {
+    "C50": {
+      "dev": true,
+      "second": true,
+      "replaces_B": true
+    },
+    "C70": {
+      "dev": true,
+      "second": true,
+      "replaces_B": true
+    },
+    "D50": {
+      "dev": true,
+      "second": true,
+      "replaces_B": true
+    },
+    "D70": {
+      "dev": true,
+      "second": true,
+      "replaces_B": true
+    },
+    "any": true
+  }
+}
