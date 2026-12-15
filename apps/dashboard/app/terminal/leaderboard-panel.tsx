@@ -14,11 +14,13 @@ import {
   assembleLiveline,
   boardHeroIdle,
   boardHeroLiveline,
+  type BoardHeroLiveline,
+  type DeskLiveline,
 } from '../../lib/desk-liveline';
 import type { DeskPayload } from '../../lib/ledger-types';
 import { BoardDayRead } from './board-day-read';
 import { CrtTape } from './crt-tape';
-import { DeskLiveline } from './desk-liveline';
+import { SignedCurve, type SignedSeries } from './signed-curve';
 import { QUIET_STEWARD_FACE, stewardDeskFaces } from '../../lib/steward-face';
 import { StewardAvatar } from './steward-avatar';
 import { age, nyStamp, pct, pnlClass } from './format';
@@ -99,25 +101,12 @@ export function LeaderboardPanel({
         className={`line-hero line-art${stale ? ' is-idle' : ''}`}
         aria-label="Desk return lines"
       >
-        <DeskLiveline
-          series={hero.series}
-          unit={hero.unit}
-          parchment
-          quiet
-          idle={stale}
-          showValue={hero.showValue}
+        <SignedCurve
+          series={curveSeries(hero)}
+          levels={curveLevels(line, hero)}
           emptyText={hero.emptyText}
+          idle={stale}
         />
-        {hero.series.length > 1 ? (
-          <ul className="line-key">
-            {hero.series.map((row) => (
-              <li key={row.id} style={{ color: row.color }}>
-                <i aria-hidden="true" />
-                {row.label}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </section>
 
       <p className="line-caption">
@@ -183,6 +172,33 @@ export function LeaderboardPanel({
       <p className="line-rules">{board.rules}</p>
     </div>
   );
+}
+
+const CURVE_INK: Record<string, string> = {
+  quantanamo: '#3ee08f',
+  oddsborne: '#7eb6ff',
+  bandit: '#f0a35e',
+};
+
+function curveSeries(hero: BoardHeroLiveline): SignedSeries[] {
+  return hero.series.map((row) => ({
+    id: row.id,
+    label: row.label,
+    color: CURVE_INK[row.id] ?? row.color,
+    points: row.data,
+  }));
+}
+
+function curveLevels(line: DeskLiveline, hero: BoardHeroLiveline): SignedSeries[] {
+  const live = new Set(hero.series.map((row) => row.id));
+  return line.books
+    .filter((book) => live.has(book.id) && book.equity.length > 1)
+    .map((book) => ({
+      id: book.id,
+      label: book.label,
+      color: CURVE_INK[book.id] ?? book.color,
+      points: book.equity,
+    }));
 }
 
 function onDeskClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void) {

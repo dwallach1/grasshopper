@@ -33,8 +33,11 @@ import {
 } from '../../lib/prediction-book';
 import { BacktestsPanel } from './backtests-panel';
 import { BookPanel } from './book-panel';
+import { CommandPalette } from './command-palette';
 import { DeskPager } from './desk-pager';
+import { EarningsPanel } from './earnings-panel';
 import { LeaderboardPanel } from './leaderboard-panel';
+import { ResearchPanel } from './research-panel';
 import { TeamPanel } from './team-panel';
 import { VenueFilterBar, VenueMark } from './venue-filter';
 import {
@@ -66,6 +69,8 @@ export function TerminalApp({
   const [surface, setSurface] = useState<DeskSurface>(() => surfaceFromPath(pathname));
   const [reduceMotion, setReduceMotion] = useState(false);
   const [teamScroll, setTeamScroll] = useState<{ slug: string; seq: number } | null>(null);
+  const [palette, setPalette] = useState(false);
+  const [pulse, setPulse] = useState(false);
 
   useEffect(() => {
     rememberDesk(initial);
@@ -88,7 +93,11 @@ export function TerminalApp({
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      void refreshDesk(setDesk, setNotice);
+      void refreshDesk(setDesk, setNotice).then((ok) => {
+        if (!ok) return;
+        setPulse(true);
+        window.setTimeout(() => setPulse(false), 1200);
+      });
     }, POLL_MS);
     return () => window.clearInterval(id);
   }, []);
@@ -140,7 +149,13 @@ export function TerminalApp({
     go(hrefForSurface(next));
   }, [go]);
 
-  const reloadLedger = useCallback(() => refreshDesk(setDesk, setNotice), []);
+  const reloadLedger = useCallback(() => {
+    return refreshDesk(setDesk, setNotice).then((ok) => {
+      if (!ok) return;
+      setPulse(true);
+      window.setTimeout(() => setPulse(false), 1200);
+    });
+  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -166,6 +181,11 @@ export function TerminalApp({
       if (nav) {
         event.preventDefault();
         go(nav.href);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPalette((value) => !value);
         return;
       }
       if (event.key === 'r') {
@@ -218,7 +238,7 @@ export function TerminalApp({
             </a>
           ))}
         </nav>
-        <FreshnessChips freshness={freshness} now={now} />
+        <FreshnessChips freshness={freshness} now={now} pulse={pulse} />
         {chrome}
       </header>
       {notice && <div className="term-banner" role="status">{notice}</div>}
@@ -256,6 +276,10 @@ export function TerminalApp({
             }}
           </DeskPager>
         )}
+        {surface === 'research' && <ResearchPanel desk={desk} />}
+        {surface === 'earnings' && (
+          <EarningsPanel desk={desk} nowMs={now ?? Date.parse(desk.generated_at)} />
+        )}
         {surface === 'backtests' && (
           <BacktestsPanel
             desk={desk}
@@ -275,7 +299,7 @@ export function TerminalApp({
         <span className="term-kbd">1-5 panels · g then letter · j/k test · r refresh · ? help</span>
       </footer>
       <nav className={`term-dock${publicView ? ' is-indicator' : ''}`} aria-label="Desk tabs">
-        {tabs.map((item) => (
+        {PUBLIC_DESK_TABS.map((item) => (
           <a
             key={item.href}
             href={item.href}
@@ -286,11 +310,18 @@ export function TerminalApp({
           </a>
         ))}
       </nav>
+      <CommandPalette
+        open={palette}
+        tabs={tabs}
+        onClose={() => setPalette(false)}
+        onGo={go}
+      />
       {help && (
         <aside className="term-help">
           <b>Keyboard</b>
-          <p>1 Board · 2 Book · 3 Events · 4 Tests · 5 Team</p>
-          <p>g p board · g b book · g c events · g e tests · g m team</p>
+          <p>1 Board · 2 Book · 3 Research · 4 Earnings · 5 Events · 6 Tests · 7 Team</p>
+          <p>g p board · g b book · g q research · g y earnings · g c events · g e tests · g m team</p>
+          <p>ctrl k or cmd k opens go-to</p>
           <p>j/k move test · Esc close detail · r reload ledger</p>
         </aside>
       )}
@@ -301,13 +332,15 @@ export function TerminalApp({
 function FreshnessChips({
   freshness,
   now,
+  pulse,
 }: {
   freshness: ReturnType<typeof assembleDeskFreshness>;
   now: number | null;
+  pulse: boolean;
 }) {
   const clock = now === null ? null : new Date(now);
   return (
-    <div className="term-fresh" aria-label="Desk freshness">
+    <div className={`term-fresh${pulse ? ' is-pulse' : ''}`} aria-label="Desk freshness">
       {freshness.chips.map((chip) => (
         <div key={chip.id} className="term-chip" title={chip.title}>
           <i className={clock ? freshnessTone(chip.at, clock) : 'stale'} />
@@ -327,14 +360,16 @@ function onDeskClick(event: MouseEvent<HTMLAnchorElement>, navigate: () => void)
 async function refreshDesk(
   setDesk: (desk: DeskPayload) => void,
   setNotice: (value: string | null) => void,
-): Promise<void> {
+): Promise<boolean> {
   try {
     setDesk(await fetchDeskPayload());
     setNotice(null);
+    return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : PUBLIC_DESK_UNAVAILABLE;
     const shown = message.includes('Unexpected token') ? PUBLIC_DESK_UNAVAILABLE : message;
     setNotice(cachedDesk() ? PUBLIC_DESK_REFRESH_FAILED : shown);
+    return false;
   }
 }
 
