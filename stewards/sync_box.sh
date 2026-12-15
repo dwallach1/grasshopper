@@ -82,6 +82,8 @@ else
     "$here/quantanamo/size_mirror.py:$box/quantanamo/size_mirror.py"
     "$here/quantanamo/symbol_sectors.py:$box/quantanamo/symbol_sectors.py"
     "$here/quantanamo/rule_flags.py:$box/quantanamo/rule_flags.py"
+    "$here/quantanamo/forward_track.py:$box/quantanamo/forward_track.py"
+    "$here/quantanamo/research/phase3_nominees.json:$box/quantanamo/research/phase3_nominees.json"
     "$here/quantanamo/data/__init__.py:$box/quantanamo/data/__init__.py"
     "$here/quantanamo/data/http_cache.py:$box/quantanamo/data/http_cache.py"
     "$here/quantanamo/data/vendors.py:$box/quantanamo/data/vendors.py"

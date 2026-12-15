@@ -143,9 +143,9 @@ def _exit_line(entry: float, bars: list[dict], fraction: float, hold: int) -> tu
     return None
 
 
-def _exit_ratchet(entry: float, bars: list[dict], hold: int = 15) -> tuple[float, str, str] | None:
+def _exit_ratchet(entry: float, bars: list[dict], hold: int = 15, fraction: float = 0.07) -> tuple[float, str, str] | None:
     """One-share path. Half off at +20% is the average exit price of the two fills."""
-    line = entry * 0.93
+    line = entry * (1 - fraction)
     high = entry
     half = None
     for i, bar in enumerate(bars[:hold]):
