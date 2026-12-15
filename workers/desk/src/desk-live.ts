@@ -334,6 +334,8 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     scorecard?: unknown;
     watchdog?: unknown;
     earnings?: unknown;
+    benchmarks?: unknown;
+    paperSignals?: unknown;
     lesson_waits?: unknown;
     shadows?: unknown;
     clipDispositions?: unknown;
@@ -390,6 +392,8 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     scorecard: mapStewardScorecard(bag.scorecard),
     watchdog: mapLedgerWatchdog(bag.watchdog),
     earnings: asJsonRows(bag.earnings),
+    benchmarks: asJsonRows(bag.benchmarks),
+    paperSignals: asJsonRows(bag.paperSignals),
     lessonWaits: asJsonRows(bag.lesson_waits),
     shadows: asJsonRows(bag.shadows),
   });

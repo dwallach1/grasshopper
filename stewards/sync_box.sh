@@ -81,6 +81,7 @@ else
     "$here/quantanamo/exit_ratchet.py:$box/quantanamo/exit_ratchet.py"
     "$here/quantanamo/size_mirror.py:$box/quantanamo/size_mirror.py"
     "$here/quantanamo/symbol_sectors.py:$box/quantanamo/symbol_sectors.py"
+    "$here/quantanamo/spy_closes.py:$box/quantanamo/spy_closes.py"
     "$here/quantanamo/rule_flags.py:$box/quantanamo/rule_flags.py"
     "$here/quantanamo/forward_track.py:$box/quantanamo/forward_track.py"
     "$here/quantanamo/research/phase3_nominees.json:$box/quantanamo/research/phase3_nominees.json"

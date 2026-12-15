@@ -68,6 +68,8 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
     // phase-3 paper signals only (supabase/schemas/122_quantanamo_paper_signals.sql)
     'steward_record_paper_signal',
     'steward_paper_signals',
+    // official SPY closes (supabase/schemas/123_benchmark_closes.sql; spy_closes.py)
+    'upsert_benchmark_closes',
   ]),
   oddsborne_worker: new Set([
     'steward_entry_guidance',

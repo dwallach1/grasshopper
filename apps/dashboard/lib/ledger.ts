@@ -87,7 +87,8 @@ export async function loadDesk(accessToken: string): Promise<DeskPayload> {
 export { loadDeskFromRest, REST_FETCH_MS } from './ledger-live';
 import { mapLessonWaits } from './lesson-waits';
 import { mapShadowCandidates } from './shadow-tally';
-import { withScorecard } from './ledger-live';
+import { mapBenchmarkCloses } from './desk-curve';
+import { mapPaperSignals, withScorecard } from './ledger-live';
 import { mapStewardScorecard, type StewardScorecardPayload } from './steward-scorecard';
 import { mapLedgerWatchdog, WATCHDOG_LIST_LIMIT, type LedgerWatchdog } from './ledger-watchdog';
 
@@ -401,7 +402,7 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       ),
     ]);
 
-    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips] = await Promise.all([
+    const [prediction, meme, team, scorecard, watchdog, earnings, lessonWaits, shadows, clipDispositions, owedClosedClips, benchmarkRows, paperRows] = await Promise.all([
       loadPredictionMarkets(sql),
       loadMemeCoins(sql),
       loadTeam(sql),
@@ -412,6 +413,8 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
       loadShadows(sql),
       loadClipDispositions(sql),
       loadOwedClosedClips(sql),
+      loadBenchmarkCloses(sql),
+      loadPaperSignals(sql),
     ]);
     return {
       ...withScorecard(assembleDesk('postgres', decorateDesk(theses, symbols, {
@@ -459,6 +462,8 @@ export async function loadDeskFromPostgres(): Promise<DeskPayload> {
     }, prediction, meme, team)), scorecard, watchdog, earnings),
       lesson_waits: mapLessonWaits(lessonWaits),
       shadows: mapShadowCandidates(shadows),
+      benchmarks: mapBenchmarkCloses(benchmarkRows),
+      paper_signals: mapPaperSignals(paperRows),
       clip_dispositions: mapClipDispositions(clipDispositions),
       owed_closed_clips: mapOwedClosedClips(owedClosedClips),
     };
@@ -535,6 +540,43 @@ async function loadLessonWaits(sql: Sql): Promise<JsonObjectRow[]> {
       from public.v_open_lesson_tests
       order by lesson_id
     `) as Promise<JsonObjectRow[]>;
+  }
+}
+
+async function loadBenchmarkCloses(sql: Sql): Promise<JsonObjectRow[]> {
+  try {
+    return await viewRows('benchmark_closes', sql`
+      select symbol, session_date::text, close
+      from public.benchmark_closes
+      where symbol = 'SPY'
+      order by session_date asc
+      limit 4000
+    `) as JsonObjectRow[];
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'ledger_view_skipped',
+      view: 'benchmark_closes',
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return [];
+  }
+}
+
+async function loadPaperSignals(sql: Sql): Promise<JsonObjectRow[]> {
+  try {
+    return await viewRows('quantanamo_paper_signals', sql`
+      select session_date::text, rule_id, symbol, action, paper_price
+      from public.quantanamo_paper_signals
+      order by session_date asc
+      limit 500
+    `) as JsonObjectRow[];
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'ledger_view_skipped',
+      view: 'quantanamo_paper_signals',
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return [];
   }
 }
 

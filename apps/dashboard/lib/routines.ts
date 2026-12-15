@@ -16,6 +16,12 @@ export const QUANTANAMO_ROUTINES = [
     cadence: 'Weekday 16:15 ET',
     run_types: ['missed_swing_autopsy'],
   },
+  {
+    id: 'spy_closes',
+    name: 'QUANTANAMO SPY closes',
+    cadence: 'After the cash close',
+    run_types: ['spy_closes'],
+  },
 ] as const;
 
 function latestRun(runs: RunRow[], types: readonly string[]): RunRow | null {

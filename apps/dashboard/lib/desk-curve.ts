@@ -1,7 +1,8 @@
 /**
  * Geometry for the night-desk charts. Every point is a ledger mark.
  * A missing price stays off the line. Drawdown is the running peak of a
- * real level series, not a second published curve. SPY is not synthesized.
+ * real level series, not a second published curve. SPY is an official close
+ * rebased to the book start. A missing close stays off the line.
  */
 
 export type CurvePoint = { time: number; value: number };
@@ -132,6 +133,70 @@ export function lessonDisposition(row: {
   if (row.seed_kept_at) return 'kept';
   if (row.incorporated) return 'playbook';
   return 'open';
+}
+
+export type BenchmarkClose = {
+  symbol: string;
+  session_date: string;
+  close: number;
+};
+
+const SESSION_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** New York calendar date for a unix second. Null when the instant is not finite. */
+export function sessionDateFromUnix(unixSeconds: number): string | null {
+  if (!Number.isFinite(unixSeconds)) return null;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(unixSeconds * 1000));
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  if (!year || !month || !day) return null;
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * SPY percent versus the last official close on or before the book start.
+ * Later sessions only. No interpolated day. Empty when no anchor close exists.
+ */
+export function rebaseSpy(
+  closes: readonly BenchmarkClose[],
+  startUnix: number,
+): CurvePoint[] {
+  const start = sessionDateFromUnix(startUnix);
+  if (!start) return [];
+  const rows = closes
+    .filter((row) => row.symbol === 'SPY' && SESSION_DATE.test(row.session_date) && row.close > 0 && Number.isFinite(row.close))
+    .slice()
+    .sort((a, b) => a.session_date.localeCompare(b.session_date) || a.close - b.close);
+  let anchor: BenchmarkClose | null = null;
+  for (const row of rows) {
+    if (row.session_date <= start) anchor = row;
+  }
+  if (!anchor) return [];
+  const base = anchor;
+  return rows
+    .filter((row) => row.session_date >= base.session_date)
+    .map((row) => ({
+      time: Date.parse(`${row.session_date}T21:00:00Z`) / 1000,
+      value: ((row.close / base.close) - 1) * 100,
+    }));
+}
+
+export function mapBenchmarkCloses(rows: readonly { symbol?: unknown; session_date?: unknown; close?: unknown }[]): BenchmarkClose[] {
+  const out: BenchmarkClose[] = [];
+  for (const row of rows) {
+    const symbol = typeof row.symbol === 'string' ? row.symbol.trim().toUpperCase() : '';
+    const session = typeof row.session_date === 'string' ? row.session_date.slice(0, 10) : '';
+    const close = typeof row.close === 'number' ? row.close : Number(row.close);
+    if (symbol !== 'SPY' || !SESSION_DATE.test(session) || !(close > 0) || !Number.isFinite(close)) continue;
+    out.push({ symbol, session_date: session, close });
+  }
+  return out.sort((a, b) => a.session_date.localeCompare(b.session_date));
 }
 
 export function lessonDispositionLabel(state: ReturnType<typeof lessonDisposition>): string {

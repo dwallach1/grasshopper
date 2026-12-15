@@ -21,7 +21,8 @@ export function ResearchPanel({ desk }: { desk: DeskPayload }) {
   return (
     <div className="research-stage">
       <h1 className="visually-hidden">Research</h1>
-      <p className="paper-title">Research</p>
+      <p className="paper-title">Mind</p>
+      <MindSky desk={desk} />
       <p className="team-lede">Queue, lessons, tests, and passes. Only rows the ledger already loaded.</p>
 
       <section className="research-card" aria-label="Research queue">
@@ -135,6 +136,24 @@ function testThesis(desk: DeskPayload, cycleId: number): string {
   const thesisId = cycle?.thesis_id;
   if (!thesisId) return NOT_IN_LEDGER;
   return thesisName(desk, thesisId);
+}
+
+function MindSky({ desk }: { desk: DeskPayload }) {
+  const signals = desk.paper_signals ?? [];
+  const tests = (desk.tests ?? []).slice(0, 48);
+  return (
+    <div className="mind-sky" aria-label="What is being watched">
+      {signals.length ? signals.slice(0, 40).map((row, index) => (
+        <i
+          key={`${row.session_date}-${row.rule_id}-${row.symbol}-${row.action}`}
+          className={row.action === 'buy' ? 'is-up' : row.action === 'sell' ? 'is-down' : ''}
+          style={{ left: `${8 + (index % 10) * 9}%`, top: `${12 + Math.floor(index / 10) * 22}%` }}
+          title={`${row.rule_id} ${row.action} ${row.symbol} ${row.paper_price ?? 'no price'}`}
+        />
+      )) : <p>Paper signals not in ledger.</p>}
+      <span>{tests.length ? `${tests.filter((row) => row.status === 'survived').length} survived` : 'Tests not in ledger'}</span>
+    </div>
+  );
 }
 
 function thesisName(desk: DeskPayload, thesisId: string): string {

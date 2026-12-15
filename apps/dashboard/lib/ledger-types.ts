@@ -620,6 +620,14 @@ export type DeskTeamPayload = {
 };
 
 /** One `equity_implied_moves` row: the priced earnings move, and the realized move once scored. */
+export type PaperSignalRow = {
+  session_date: string;
+  rule_id: string;
+  symbol: string;
+  action: 'buy' | 'sell' | 'flat';
+  paper_price: number | null;
+};
+
 export type EquityEarningsRow = {
   lot_id: string;
   symbol: string;
@@ -653,6 +661,10 @@ export type DeskPayload = {
   watchdog?: import('./ledger-watchdog').LedgerWatchdog;
   /** Open-lot earnings prints. Empty until `equity_implied_moves` is readable. */
   earnings?: EquityEarningsRow[];
+  /** Official SPY closes. Empty until `benchmark_closes` is readable. Not a filled series. */
+  benchmarks?: import('./desk-curve').BenchmarkClose[];
+  /** Phase-3 paper buys and sells. Empty until that table is readable. Not a live order. */
+  paper_signals?: PaperSignalRow[];
   /** Open lessons and the test each one waits on. Empty until `v_open_lesson_tests` is readable. */
   lesson_waits?: import('./lesson-waits').LessonWait[];
   /** Shadow candidates and their running tally. Empty until `v_shadow_candidates` is readable. */

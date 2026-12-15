@@ -408,7 +408,7 @@ describe('QUANTANAMO routines', () => {
     const cloudRuns: CloudRunRow[] = [];
     const routines = assembleRoutines({ runs, automations, cloudRuns });
     const live = routines.filter((row) => row.status === 'live');
-    expect(live.map((row) => row.id)).toEqual(['market_scan', 'missed_swing_autopsy']);
+    expect(live.map((row) => row.id)).toEqual(['market_scan', 'missed_swing_autopsy', 'spy_closes']);
     expect(live[0]?.last_run_at).toBe('2026-08-26T20:03:24.218Z');
     expect(live[0]?.last_outcome).toBe('passed');
     expect(live[0]?.last_summary).toBe('First scheduled market_scan');
