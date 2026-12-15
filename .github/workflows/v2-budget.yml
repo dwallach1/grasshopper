@@ -1,0 +1,52 @@
+# WATERLINE v2 budget. Non-blocking: continue-on-error so a red measurement
+# does not gate merge while WS1–WS5 are still landing. The script itself exits
+# non-zero only when a present artifact is over budget (home JS > 140 KB gzip,
+# Waterline chunk > 12 KB, or a live v2 document slower than 1.2 s). Missing
+# chunks stay pending.
+name: Waterline v2 budget
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cues:
+    name: cue table and oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Unit tests
+        working-directory: apps/dashboard
+        run: bun test lib/sense/waterline.test.ts tests/e2e/v2/oracle.test.ts scripts/perf/v2-budget.test.ts
+
+  budget:
+    name: perf budget (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Budget
+        working-directory: apps/dashboard
+        run: bun scripts/perf/v2-budget.ts

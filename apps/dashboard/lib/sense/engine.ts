@@ -7,6 +7,14 @@
 
 import { bellImpulse, pinkNoiseSamples } from './noise';
 import { breachCue, bootCues, fillCue, hissDb, lockOnCue, NEAR_LINE_GAP_SECONDS } from './cues';
+import {
+  claimOnce,
+  fillTick,
+  lineCue,
+  nearCue,
+  openCue,
+  tideDrone,
+} from './waterline';
 import { mayBoot, mayPlay, type Audible } from './gate';
 import { dbToGain, equalPowerDb, limiterSettings } from './gain';
 import { padPartials } from './harmony';
@@ -65,6 +73,8 @@ export class SenseDesk {
   private lots = new Map<string, ToneNodes>();
   private noise: NoiseNodes | null = null;
   private heard = new Set<string>();
+  private nearHeard: readonly string[] = [];
+  private tide: ToneNodes[] = [];
   private hiss = false;
   private cueVoices = 0;
   private cueToken = 0;
@@ -167,6 +177,57 @@ export class SenseDesk {
   setNoSignal(active: boolean): void {
     this.hiss = active;
     this.renderHeartbeat();
+  }
+
+  /** First open of a session. Reduced motion and a locked context stay silent. */
+  playOpen(): void {
+    if (!mayPlay(this.audible())) return;
+    const cue = openCue(this.reducedMotion);
+    if (cue === null) return;
+    this.playSweep(cue.fromHz, cue.toHz, cue.lowpassHz, cue.seconds, cue.db);
+  }
+
+  /** Stored fill, live or in the Tide. Eighty-millisecond tick, pitch by side. */
+  playFillTick(side: 'buy' | 'sell'): void {
+    if (!mayPlay(this.audible())) return;
+    const cue = fillTick(side);
+    this.holdCue(FILL_VOICES, cue.seconds);
+    this.playBell(cue.fromHz, cue.toHz, cue.fmRatio, cue.fmIndex, cue.seconds, cue.db);
+  }
+
+  /** A stop that ratcheted up. Two notes, a rising fifth. */
+  playLine(): void {
+    if (!mayPlay(this.audible())) return;
+    const cue = lineCue();
+    this.playSine(cue.lowHz, cue.db, cue.noteSeconds, 0, false);
+    this.playSine(cue.highHz, cue.db, cue.noteSeconds, cue.noteSeconds, false);
+  }
+
+  /**
+   * A lot crossed inside 1%. Once per symbol for this page, even if sound
+   * was off when it crossed — unmuting does not replay the backlog.
+   * Returns true only when the pulse was actually started.
+   */
+  playNear(symbol: string): boolean {
+    const claim = claimOnce(this.nearHeard, symbol);
+    if (claim === null || !claim.fresh) return false;
+    this.nearHeard = claim.heard;
+    if (!mayPlay(this.audible())) return false;
+    const cue = nearCue();
+    this.holdCue(1, cue.seconds);
+    this.playSine(cue.hz, cue.db, cue.seconds, 0, false);
+    return true;
+  }
+
+  /** Tide bed at −24 dB from drawdown. A null fraction stops it. */
+  playTideBed(drawdownFraction: number | null): void {
+    if (!mayPlay(this.audible())) return;
+    const partials = tideDrone(drawdownFraction);
+    if (partials === null) {
+      this.stopTide();
+      return;
+    }
+    this.syncTide(partials.map((partial) => ({ hz: partial.hz, db: partial.db })));
   }
 
   playNightfall(lots: readonly LotSense[]): void {
@@ -513,9 +574,61 @@ export class SenseDesk {
     this.lots.clear();
   }
 
+  private syncTide(partials: readonly { hz: number; db: number }[]): void {
+    const ctx = this.context;
+    const master = this.master;
+    if (!ctx || !master) return;
+    for (let index = 0; index < partials.length; index += 1) {
+      const partial = partials[index];
+      if (partial === undefined) continue;
+      const gain = dbToGain(partial.db);
+      if (gain === null) continue;
+      let tone = this.tide[index];
+      if (tone === undefined) {
+        tone = this.makeTone(ctx, master, 'sine', partial.hz, gain);
+        this.tide.push(tone);
+        continue;
+      }
+      tone.osc.frequency.setTargetAtTime(partial.hz, ctx.currentTime, 0.08);
+      tone.gain.gain.setTargetAtTime(gain, ctx.currentTime, 0.08);
+    }
+  }
+
+  private stopTide(): void {
+    for (const tone of this.tide) this.stopTone(tone);
+    this.tide = [];
+  }
+
+  private playSweep(fromHz: number, toHz: number, lowpassHz: number, seconds: number, db: number): void {
+    const ctx = this.context;
+    const master = this.master;
+    if (!ctx || !master) return;
+    const gainValue = dbToGain(db);
+    if (gainValue === null || !(fromHz > 0) || !(toHz > 0)) return;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(lowpassHz, ctx.currentTime);
+    const start = ctx.currentTime;
+    const end = start + seconds;
+    osc.frequency.setValueAtTime(fromHz, start);
+    osc.frequency.exponentialRampToValueAtTime(toHz, end);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(gainValue, start + seconds * 0.45);
+    gain.gain.linearRampToValueAtTime(0, end);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(start);
+    osc.stop(end + 0.02);
+  }
+
   private stopAll(): void {
     this.stopPad();
     this.stopLots();
+    this.stopTide();
     if (this.noise) {
       try {
         this.noise.source.stop();
