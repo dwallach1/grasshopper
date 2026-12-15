@@ -31,6 +31,20 @@ if (publicExport) {
       destination: row.destination,
       permanent: false,
     }));
+  nextConfig.headers = async () => [
+    {
+      source: '/sw.js',
+      headers: [
+        { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+        { key: 'Cache-Control', value: 'no-cache' },
+        { key: 'Service-Worker-Allowed', value: '/' },
+      ],
+    },
+    {
+      source: '/manifest.webmanifest',
+      headers: [{ key: 'Content-Type', value: 'application/manifest+json' }],
+    },
+  ];
 }
 
 export default nextConfig;
