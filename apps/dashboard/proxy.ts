@@ -4,37 +4,18 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { refreshAuthCookies } from './lib/auth-session';
 import { publicPublishableKeyFromEnv, publicSupabaseUrlFromEnv } from './lib/auth-public';
 import { isPublicDesk } from './lib/desk-mode';
+import { v2HomeTarget } from './lib/ui-flag';
 
-const UI_COOKIE = 'gh-ui';
-
-/** `/?ui=v2` (or the persisted cookie) rewrites `/` to the v2 shell. v1 stays the default. */
-function routeDeskUi(request: NextRequest, response: NextResponse): NextResponse {
-  const query = request.nextUrl.searchParams.get('ui');
-  const cookie = request.cookies.get(UI_COOKIE)?.value ?? '';
-  const ui = query === 'v1' || query === 'v2' ? query : cookie === 'v2' ? 'v2' : 'v1';
-  if (query === 'v1' && request.nextUrl.pathname === '/v2') {
-    const back = request.nextUrl.clone();
-    back.pathname = '/';
-    const redirected = NextResponse.redirect(back);
-    redirected.cookies.set(UI_COOKIE, '', { path: '/', maxAge: 0 });
-    return redirected;
-  }
-  if (ui === 'v2' && request.nextUrl.pathname === '/') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/v2';
-    const rewritten = NextResponse.rewrite(url);
-    const setCookies = response.headers.getSetCookie();
-    for (const cookieHeader of setCookies) rewritten.headers.append('set-cookie', cookieHeader);
-    rewritten.cookies.set(UI_COOKIE, 'v2', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 400 });
-    return rewritten;
-  }
-  if (query === 'v1') response.cookies.set(UI_COOKIE, '', { path: '/', maxAge: 0 });
-  if (query === 'v2') response.cookies.set(UI_COOKIE, 'v2', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 400 });
-  return response;
+/** `/?ui=v2` only: rewrite to /v2 and keep any auth cookies the refresh set. */
+function toV2(target: URL, response: NextResponse): NextResponse {
+  const rewritten = NextResponse.rewrite(target);
+  for (const cookie of response.headers.getSetCookie()) rewritten.headers.append('set-cookie', cookie);
+  return rewritten;
 }
 
 export async function proxy(request: NextRequest) {
-  if (isPublicDesk()) return routeDeskUi(request, NextResponse.next({ request }));
+  const v2 = v2HomeTarget(request.nextUrl);
+  if (isPublicDesk()) return v2 === null ? NextResponse.next({ request }) : NextResponse.rewrite(v2);
   let response = NextResponse.next({ request });
   try {
     const supabase = createServerClient(publicSupabaseUrlFromEnv(), publicPublishableKeyFromEnv(), {
@@ -61,9 +42,9 @@ export async function proxy(request: NextRequest) {
     });
     await refreshAuthCookies(supabase);
   } catch {
-    return routeDeskUi(request, response);
+    return v2 === null ? response : toV2(v2, response);
   }
-  return routeDeskUi(request, response);
+  return v2 === null ? response : toV2(v2, response);
 }
 
 export const config = {

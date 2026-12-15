@@ -1,72 +1,76 @@
 'use client';
 
-import { useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
-import type { Traced } from '../shell/traced';
-import type { FigureTone } from '../shell/home-model';
+import type { Traced } from '../../../lib/desk-v2/types';
+import type { FigureTone } from '../shell/view';
 
 export const PROOF_HOLD_MS = 500;
 
 export type FigureProof = {
   id: string;
-  source: string;
+  source: string | null;
   rowId: string | null;
+  field: string | null;
   value: string;
   observedAt: string | null;
+  writer: string | null;
   missingReason: string | null;
 };
 
+export function proofOf(id: string, trace: Traced<unknown>, shown?: string): FigureProof {
+  return {
+    id,
+    source: trace.source,
+    rowId: trace.row_id,
+    field: trace.field,
+    value: trace.value === null ? 'no signal' : shown ?? String(trace.value),
+    observedAt: trace.observed_at,
+    writer: trace.writer,
+    missingReason: trace.missing_reason,
+  };
+}
+
 type FigureProps = {
   id: string;
-  text: string;
+  text: string | null;
   tone: FigureTone;
   size: 'display' | 'body';
   trace: Traced<number>;
   label: string;
   onProof: (proof: FigureProof) => void;
+  children?: ReactNode;
 };
 
+/** A stored number. Long-press (or Alt+click) opens its Truth card. Missing is a hatch, never 0. */
 export function Figure({ id, text, tone, size, trace, label, onProof }: FigureProps) {
-  const missing = trace.value === null || trace.missingReason !== null;
-  const proof = (): FigureProof => ({
-    id,
-    source: trace.source,
-    rowId: trace.rowId,
-    value: trace.value === null ? 'no signal' : String(trace.value),
-    observedAt: trace.observedAt,
-    missingReason: trace.missingReason,
-  });
-  const hold = useHold(() => onProof(proof()));
+  const missing = trace.value === null || text === null;
+  const hold = useHold(() => onProof(proofOf(id, trace)));
 
   if (missing) {
     return (
-      <button type="button" className="v2-figure v2-figure-missing" {...hold} aria-label={`${label}, no signal`}>
+      <button type="button" className={`v2-figure v2-figure-${size} v2-figure-missing`} {...hold} aria-label={`${label}, no signal`}>
         <span className="v2-hatch-label">no signal</span>
       </button>
     );
   }
 
   return (
-    <button
-      type="button"
-      className={`v2-figure v2-figure-${size} v2-tone-${tone}`}
-      {...hold}
-      aria-label={label}
-    >
+    <button type="button" className={`v2-figure v2-figure-${size} v2-tone-${tone}`} {...hold} aria-label={label}>
       <span className="v2-amount" aria-hidden="true">{text}</span>
     </button>
   );
 }
 
 type HoldHandlers = {
-  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
-  onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: PointerEvent<HTMLElement>) => void;
   onPointerUp: () => void;
   onPointerCancel: () => void;
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onClick: (event: MouseEvent<HTMLElement>) => void;
 };
 
-function useHold(onHold: () => void): HoldHandlers {
+export function useHold(onHold: () => void): HoldHandlers {
   const timer = useRef<number | null>(null);
   const origin = useRef<{ x: number; y: number } | null>(null);
 

@@ -5,6 +5,8 @@ import localFont from 'next/font/local';
  * Mono is the only preload: numerals are the LCP. Sans and serif swap in
  * without a preload so the first paint is not waiting on voice type.
  * next/font size-adjusts the fallback, which is what keeps CLS at 0.
+ * Mono is the Waterline's own file: one download for numerals and the label
+ * grid, and it keeps the ss09 set (open zero) that the Latin subset dropped.
  */
 
 export const geistSans = localFont({
@@ -18,7 +20,7 @@ export const geistSans = localFont({
 });
 
 export const geistMono = localFont({
-  src: './fonts/geist-mono-latin.woff2',
+  src: '../../../components/v2/waterline/fonts/geist-mono.woff2',
   variable: '--font-geist-mono',
   weight: '100 900',
   display: 'swap',

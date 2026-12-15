@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { contrastRatio } from '../../app/design/v2/color';
 import { COLOR_TOKENS, TEXT_BACKGROUNDS, TEXT_CONTRAST_MIN, TEXT_TOKEN_NAMES, tokenByName, tokensCss } from '../../app/design/v2/tokens';
 import { PROOF_HOLD_MS } from '../../components/v2/figure/figure';
-import fixture from '../../components/v2/shell/fixture/desk-2026-12-14.json';
-import { heightRatio } from '../../components/v2/shell/filament';
-import { readShellHome, shownSymbol } from '../../components/v2/shell/home-model';
-import { rankIsland, type IslandDraft } from '../../components/v2/island/priority';
+import { homeView, sessionLabel } from '../../components/v2/shell/view';
+import fixture from '../desk-v2/__fixtures__/desk-2026-12-14.json';
+import { buildHome, parseDeskText } from '../desk-v2';
+import { v2HomeTarget } from '../ui-flag';
+import { heightFor } from '../waterline/layout';
 import {
   ISLAND_APPEAR,
   ISLAND_COLLAPSE,
@@ -77,80 +78,56 @@ describe('island springs', () => {
   });
 });
 
-describe('shell home from the 12/14 snapshot', () => {
-  const home = readShellHome(fixture);
+function snapshotHome() {
+  const parsed = parseDeskText(JSON.stringify(fixture));
+  if (!parsed.ok) throw new Error(parsed.reason);
+  const bundle = parsed.bundle;
+  const home = buildHome(bundle, { now: bundle.generatedAt ?? '', lastSeenAt: null });
+  const first = bundle.bookDaily.filter((row) => row.steward === 'quantanamo').map((row) => row.sessionDate).sort()[0] ?? null;
+  return { home, first, view: homeView(home, { steward: 'QUANTANAMO', firstSession: first }) };
+}
 
-  test('nav, day, and drawdown are the stored book', () => {
-    expect(home.nav.text).toBe('$4,717.00');
-    expect(home.nav.trace.value).toBeCloseTo(4717.0035, 4);
-    expect(home.day.text).toBe('−$20.39');
-    expect(home.fromPeak.text).toBe('−22.65%');
-    expect(home.fromPeak.trace.value).toBeCloseTo(22.653771, 4);
-    expect(home.sinceStart.text).toBe('−5.66%');
-    expect(home.lightAge).toBe('2h 55m');
-    expect(home.sessionWord).toBe('closed');
-    expect(home.island[0]?.text).toBe('MCO 0.62% above line');
-    expect(home.island.some((item) => item.text.startsWith('Closed'))).toBe(true);
+describe('shell home from the 12/14 snapshot (lib/desk-v2)', () => {
+  const { home, first, view } = snapshotHome();
+
+  test('nav, day, and drawdown use the spec copy and a real minus', () => {
+    expect(view.nav.text).toBe('$4,717.00');
+    expect(view.nav.trace.value).toBeCloseTo(4717.0035, 4);
+    expect(view.day.text).toBe('\u2212$20.39');
+    expect(view.fromPeak.text).toBe('\u221222.65%');
+    expect(view.sinceStart.text).toBe('\u22125.66%');
+    expect(view.status).toBe('closed');
+    expect(view.lightAge).toBe('2h 54m');
+    expect(home.island[0]?.sentence).toBe('MCO 0.62% above line');
   });
 
-  test('filaments run nearest to farthest and only the open book', () => {
-    expect(home.filaments.map((lot) => lot.symbol)).toEqual([
-      'MCO', 'AAPL', 'MCK', 'COST', 'JNJ', 'AVGO', 'DIS', 'AMGN',
-    ]);
-    expect(home.filaments.map((lot) => lot.distancePct?.toFixed(2))).toEqual([
-      '0.62', '2.25', '2.76', '3.04', '3.33', '5.64', '5.82', '8.99',
-    ]);
-    expect(home.filaments[0]?.temperature).toBe('ember');
-    expect(home.filaments[0]?.breath).toBe(true);
-    expect(home.filaments[7]?.temperature).toBe('lumen');
-    expect(home.filaments.some((lot) => lot.symbol === 'CIFR')).toBe(false);
-    expect(home.filaments.some((lot) => lot.symbol === 'PLTR')).toBe(false);
-    expect(home.lamps).toHaveLength(7);
-    expect(home.lamps.every((lamp) => lamp.state === 'held')).toBe(true);
-    expect(home.heldLabel).toBe('rules held 7/7');
-    expect(home.spy.missingReason).not.toBeNull();
+  test('the first stored session is Mon Aug 24 at $5,000, and the peak is Tue Sep 8', () => {
+    expect(first).toBe('2026-08-24');
+    expect(view.firstSessionLabel).toBe('Mon Aug 24');
+    expect(view.startHref).toBe('/tide?at=2026-08-24&ui=v2');
+    expect(view.peakLabel).toBe('Tue Sep 8');
+    expect(sessionLabel('2026-12-14')).toBe('Mon Dec 14');
   });
 
-  test('height uses log1p of percent distance, clamped at 12', () => {
-    expect(heightRatio(0.615277)).toBeCloseTo(Math.log1p(0.615277) / Math.log1p(12), 10);
-    expect(heightRatio(12)).toBe(1);
-    expect(heightRatio(40)).toBe(1);
-    expect(home.filaments[0]?.height).toBeCloseTo(heightRatio(0.615277), 8);
+  test('seven lamps: six held and the earnings seat hatched, never lit', () => {
+    expect(home.constitution).toHaveLength(7);
+    expect(view.lamps).toEqual({ held: 6, total: 7, silent: 1, broken: 0, label: 'rules held 6/7' });
+    expect(home.constitution.find((lamp) => lamp.id === 'earnings_seats')?.state).toBe('no_signal');
+  });
+
+  test('the waterline is the open book only, nearest first, with log heights', () => {
+    expect(home.waterline.map((lot) => lot.symbol)).toEqual(['MCO', 'AAPL', 'MCK', 'COST', 'JNJ', 'AVGO', 'DIS', 'AMGN']);
+    expect(home.waterline.some((lot) => lot.symbol === 'CIFR' || lot.symbol === 'PLTR')).toBe(false);
+    expect(home.island.some((item) => item.symbol === 'CIFR' || item.sentence.includes('CIFR'))).toBe(false);
+    expect(heightFor(0.615277, 100)).toBeCloseTo((100 * Math.log1p(0.615277)) / Math.log1p(12), 8);
+    expect(view.nearestX).toBeCloseTo(6.25, 6);
   });
 });
 
-describe('closed lots and PLTR', () => {
-  test('a closed lot and PLTR never become a live idea', () => {
-    expect(shownSymbol('CIFR', 'closed', '2026-09-30')).toBe(false);
-    expect(shownSymbol('PLTR', 'open', null)).toBe(false);
-    expect(shownSymbol('MCO', 'open', null)).toBe(true);
-    const drafts: IslandDraft[] = [
-      {
-        kind: 'breach',
-        text: 'CIFR under its line',
-        glyph: 'breach',
-        assertive: true,
-        symbol: 'CIFR',
-        openLot: false,
-      },
-      {
-        kind: 'near-line',
-        text: 'PLTR 0.40% above line',
-        glyph: 'near',
-        assertive: false,
-        symbol: 'PLTR',
-        openLot: true,
-      },
-      {
-        kind: 'session',
-        text: 'Closed · opens Tue 6:30 AM PT',
-        glyph: 'closed',
-        assertive: false,
-        symbol: null,
-        openLot: true,
-      },
-    ];
-    expect(rankIsland(drafts).map((item) => item.text)).toEqual(['Closed · opens Tue 6:30 AM PT']);
+describe('the v2 switch', () => {
+  test('only /?ui=v2 leaves the v1 path', () => {
+    expect(v2HomeTarget(new URL('https://d.example/?ui=v2'))?.pathname).toBe('/v2');
+    expect(v2HomeTarget(new URL('https://d.example/'))).toBeNull();
   });
 });
 

@@ -37,6 +37,8 @@ export type WaterlineProps = {
 };
 
 const IDLE_STOP_MS = 20_000;
+/** Focus ring around the tip bead (bible §10: 2px lumen ring on the filament and its label). */
+const FOCUS_RING = 18;
 const FRAME_MS = 1000 / 30;
 
 function reducedMotion(): boolean {
@@ -250,7 +252,7 @@ export function Waterline({
             <span
               key={slot.symbol}
               className={styles.focus}
-              style={{ left: slot.x - 8, top: model.lineY - Math.max(slot.tip, 0) - 10, height: Math.abs(slot.tip) + 20 }}
+              style={{ left: slot.x - FOCUS_RING / 2, top: model.lineY - slot.tip - FOCUS_RING / 2 }}
               aria-hidden="true"
             />
           ) : null,

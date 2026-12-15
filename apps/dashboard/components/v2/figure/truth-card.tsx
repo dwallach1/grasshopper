@@ -7,14 +7,26 @@ import type { FigureProof } from './figure';
 
 type TruthCardProps = {
   proof: FigureProof;
-  lightAge: string;
+  lightAge: string | null;
   onClose: () => void;
 };
 
-/**
- * Glass proof card. TODO(WS3): replace with components/v2/truth when that
- * folder lands. The long-press hook stays here; the card is the slot.
- */
+function stamp(value: string | null): string | null {
+  if (value === null) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return Number.isFinite(Date.parse(value)) ? pacificStamp(value) : value;
+}
+
+function Cell({ term, value }: { term: string; value: string | null }) {
+  return (
+    <div>
+      <dt>{term}</dt>
+      <dd>{value === null ? <span className="v2-hatch-label">no signal</span> : value}</dd>
+    </div>
+  );
+}
+
+/** Glass proof card: the source table, row, field, value and as-of behind one pixel. */
 export function TruthCard({ proof, lightAge, onClose }: TruthCardProps) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -24,37 +36,26 @@ export function TruthCard({ proof, lightAge, onClose }: TruthCardProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const when = proof.observedAt === null ? 'no signal' : pacificStamp(proof.observedAt);
-
   return (
     <div className="v2-truth-layer" role="presentation" onClick={onClose}>
       <article
         className="v2-truth v2-glass"
         role="dialog"
         aria-label="Stored value"
+        data-region="truth"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="v2-truth-kicker">Stored</p>
+        <p className="v2-truth-kicker">Stored value</p>
         <p className="v2-truth-value">{proof.value}</p>
         <dl>
-          <div>
-            <dt>Source</dt>
-            <dd>{proof.source}</dd>
-          </div>
-          <div>
-            <dt>Row</dt>
-            <dd>{proof.rowId ?? 'no signal'}</dd>
-          </div>
-          <div>
-            <dt>As of</dt>
-            <dd>{when}</dd>
-          </div>
-          <div>
-            <dt>Light age</dt>
-            <dd>{lightAge}</dd>
-          </div>
+          <Cell term="Source" value={proof.source} />
+          <Cell term="Row" value={proof.rowId} />
+          <Cell term="Field" value={proof.field} />
+          <Cell term="As of" value={stamp(proof.observedAt)} />
+          <Cell term="Writer" value={proof.writer} />
+          <Cell term="Light age" value={lightAge} />
         </dl>
-        {proof.missingReason ? <p className="v2-hatch-label">{proof.missingReason}</p> : null}
+        {proof.missingReason ? <p className="v2-truth-reason">{proof.missingReason.replaceAll('_', ' ')}</p> : null}
         <button type="button" className="v2-truth-close" onClick={onClose}>
           Close
         </button>
