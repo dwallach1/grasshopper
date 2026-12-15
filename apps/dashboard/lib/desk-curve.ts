@@ -187,6 +187,41 @@ export function rebaseSpy(
     }));
 }
 
+/**
+ * SPY versus the book only when a stored close reaches the book.
+ * A series that ends years earlier is not a 0% result.
+ */
+export function spyRead(
+  closes: readonly BenchmarkClose[],
+  startUnix: number,
+  atMs: number,
+): { value: number | null; through: string | null } {
+  const rows = closes
+    .filter((row) => row.symbol === 'SPY' && SESSION_DATE.test(row.session_date) && row.close > 0)
+    .slice()
+    .sort((a, b) => a.session_date.localeCompare(b.session_date));
+  const through = rows.length ? rows[rows.length - 1].session_date : null;
+  const start = sessionDateFromUnix(startUnix);
+  if (!through || !start) return { value: null, through };
+  const newest = Date.parse(`${through}T00:00:00Z`);
+  const startMs = Date.parse(`${start}T00:00:00Z`);
+  if (!Number.isFinite(newest) || !Number.isFinite(startMs) || newest < startMs - 7 * 86_400_000) {
+    return { value: null, through };
+  }
+  return { value: seriesAsOf(rebaseSpy(closes, startUnix), atMs), through };
+}
+
+/** Last value at or before atMs. Points must be time-sorted. Null when none qualify. */
+export function seriesAsOf(points: readonly CurvePoint[], atMs: number): number | null {
+  if (!Number.isFinite(atMs)) return null;
+  let value: number | null = null;
+  for (const point of points) {
+    if (point.time * 1000 <= atMs) value = point.value;
+    else break;
+  }
+  return value;
+}
+
 export function mapBenchmarkCloses(rows: readonly { symbol?: unknown; session_date?: unknown; close?: unknown }[]): BenchmarkClose[] {
   const out: BenchmarkClose[] = [];
   for (const row of rows) {

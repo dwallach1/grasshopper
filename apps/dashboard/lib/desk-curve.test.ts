@@ -12,6 +12,8 @@ import {
   pnlAttribution,
   priceTrack,
   rebaseSpy,
+  seriesAsOf,
+  spyRead,
 } from './desk-curve';
 
 describe('drawdown from a real level series', () => {
@@ -96,6 +98,24 @@ describe('SPY rebase', () => {
   test('is empty when every close is after the book start', () => {
     const start = Date.parse('2020-01-02T15:00:00.000Z') / 1000;
     expect(rebaseSpy([{ symbol: 'SPY', session_date: '2026-12-08', close: 100 }], start)).toEqual([]);
+  });
+
+  test('a series that ends years before the book is not reported as flat', () => {
+    const start = Date.parse('2026-12-09T15:00:00.000Z') / 1000;
+    const read = spyRead([
+      { symbol: 'SPY', session_date: '2020-12-08', close: 370 },
+    ], start, Date.parse('2026-12-15T00:00:00.000Z'));
+    expect(read.value).toBeNull();
+    expect(read.through).toBe('2020-12-08');
+  });
+
+  test('seriesAsOf keeps the last close at or before the frame', () => {
+    const points = [
+      { time: 100, value: 1 },
+      { time: 200, value: 2 },
+    ];
+    expect(seriesAsOf(points, 150_000)).toBe(1);
+    expect(seriesAsOf(points, 50_000)).toBeNull();
   });
 
   test('map drops a non-positive close', () => {

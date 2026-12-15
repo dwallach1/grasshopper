@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bodiesAt, fieldBodies, fieldPlacement } from './field-bodies';
+import { bodiesAt, bookBreath, fieldBodies, fieldPlacement, fieldSparks } from './field-bodies';
 import type { BooksSection } from './steward-books';
 
 function section(openPrice: number | null, line: number | null): BooksSection {
@@ -77,5 +77,21 @@ describe('field placement', () => {
     const past = bodiesAt(bodies, Date.parse('2026-06-01T00:00:00.000Z'), false);
     expect(past[0]?.mark).toBeNull();
     expect(past[0]?.kind).toBe('unmarked');
+  });
+
+  test('the book breath is the day P/L over NAV, and a missing day is not a pulse', () => {
+    expect(bookBreath(-20, 4000)).toBeCloseTo(0.005);
+    expect(bookBreath(null, 4000)).toBeNull();
+  });
+
+  test('one stored fill is not a path, and two fills sit on the stop scale', () => {
+    const bodies = fieldBodies([section(20, 10)], new Map());
+    expect(fieldSparks(bodies, [{ symbol: 'AAA', price: 18, at: '2026-12-01T00:00:00.000Z' }])).toEqual([]);
+    const sparks = fieldSparks(bodies, [
+      { symbol: 'AAA', price: 18, at: '2026-12-01T00:00:00.000Z' },
+      { symbol: 'AAA', price: 22, at: '2026-12-02T00:00:00.000Z' },
+    ]);
+    expect(sparks).toHaveLength(2);
+    expect(sparks.every((spark) => spark.id === 'eq:AAA')).toBe(true);
   });
 });

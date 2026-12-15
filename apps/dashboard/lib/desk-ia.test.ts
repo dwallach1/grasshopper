@@ -469,7 +469,7 @@ describe('desk IA smoke', () => {
     expect(board).not.toContain('presence-chip');
     const field = await readDashboard('app/terminal/field-view.tsx');
     expect(field).toContain('assembleLiveline');
-    expect(field).toContain('rebaseSpy');
+    expect(field).toContain('spyRead');
     expect(field).toContain('fieldBodies');
     expect(field).toContain('SPY not in ledger');
     expect(field).not.toContain('0.00%');

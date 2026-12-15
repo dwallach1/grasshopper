@@ -1,5 +1,8 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { useEffect, useState } from 'react';
+
 import { gateReportParts } from '../../lib/gate-report';
 import { NOT_IN_LEDGER } from '../../lib/book-performance';
 import { lessonDisposition, lessonDispositionLabel } from '../../lib/desk-curve';
@@ -9,6 +12,12 @@ import { plainThesisName, plainWords } from '../../lib/steward-books';
 import { strategyTestCounts, testStatusText } from '../../lib/strategy-tests-public';
 import { passedBetCopy } from '../../lib/steward-scorecard';
 import { pnlClass } from './format';
+import { isWebGL2Available } from '../../lib/steward-foil';
+
+const MindCanvas = dynamic(
+  () => import('./mind-canvas').then((mod) => mod.MindCanvas),
+  { ssr: false },
+);
 
 const DISPOSITION_ORDER = ['open', 'kept', 'playbook', 'retired'] as const;
 
@@ -139,6 +148,21 @@ function testThesis(desk: DeskPayload, cycleId: number): string {
 }
 
 function MindSky({ desk }: { desk: DeskPayload }) {
+  const [webgl, setWebgl] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduceMotion(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    setWebgl(isWebGL2Available());
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  if (!webgl || reduceMotion) return <MindFlat desk={desk} />;
+  return <MindCanvas desk={desk} />;
+}
+
+function MindFlat({ desk }: { desk: DeskPayload }) {
   const signals = desk.paper_signals ?? [];
   const tests = (desk.tests ?? []).slice(0, 48);
   return (

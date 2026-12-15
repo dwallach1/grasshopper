@@ -352,7 +352,7 @@ export const SHADOWS_QUERY =
 
 /** Columns the Book line reads. Optional: before migration 20261019220000 this select 400s and the desk stays up. */
 export const BENCHMARK_QUERY =
-  'benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.asc&limit=4000';
+  'benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.desc&limit=1000';
 
 export const PAPER_SIGNALS_QUERY =
   'quantanamo_paper_signals?select=session_date,rule_id,symbol,action,paper_price&order=session_date.asc&limit=500';
