@@ -1,0 +1,405 @@
+{
+  "generated_at": "2026-12-15T03:11:32.234+00:00",
+  "book": {
+    "account_label": "agentic-7638",
+    "observed_at": "2026-12-15T00:16:56.257Z",
+    "last4": "7638",
+    "current_nav": 4717.0035,
+    "starting_nav": 5000,
+    "day_pnl": -20.387900000000627,
+    "day_pnl_note": "vs prior NY session 2026-12-12T00:19:05.721Z",
+    "vs_start": -282.9965000000002,
+    "names": [
+      {
+        "symbol": "AAPL",
+        "quantity": 1.342165,
+        "average_cost": 346.46,
+        "mark": 333.51
+      },
+      {
+        "symbol": "AMGN",
+        "quantity": 1.130269,
+        "average_cost": 465.65,
+        "mark": 476.01
+      },
+      {
+        "symbol": "AVGO",
+        "quantity": 0.716692,
+        "average_cost": 312.55,
+        "mark": 350.45
+      },
+      {
+        "symbol": "COST",
+        "quantity": 0.42139,
+        "average_cost": 1070.79,
+        "mark": 1039.9726
+      },
+      {
+        "symbol": "DIS",
+        "quantity": 4.303855,
+        "average_cost": 119.17,
+        "mark": 132.11
+      },
+      {
+        "symbol": "JNJ",
+        "quantity": 1.973001,
+        "average_cost": 269.64,
+        "mark": 260.7544
+      },
+      {
+        "symbol": "MCK",
+        "quantity": 0.34417,
+        "average_cost": 1025.66,
+        "mark": 1054.81
+      },
+      {
+        "symbol": "MCO",
+        "quantity": 0.934771,
+        "average_cost": 497.45,
+        "mark": 467.83
+      }
+    ]
+  },
+  "positions_open": [
+    {
+      "id": "76201dcc-493e-4b6f-9c79-f3465882c4cd",
+      "symbol": "COST",
+      "status": "open",
+      "quantity": 0.42139,
+      "average_cost": 1070.7885,
+      "invalidation_price": 1005,
+      "closed_at": null
+    },
+    {
+      "id": "204a6d9a-fc45-4d44-b18b-fb0b67bf6178",
+      "symbol": "AVGO",
+      "status": "open",
+      "quantity": 0.716692,
+      "average_cost": 312.547,
+      "invalidation_price": 340.54,
+      "closed_at": null
+    },
+    {
+      "id": "0e71ec38-0660-415e-8649-98e2f7e637f9",
+      "symbol": "MCO",
+      "status": "open",
+      "quantity": 0.934771,
+      "average_cost": 497.4478,
+      "invalidation_price": 465.2,
+      "closed_at": null
+    },
+    {
+      "id": "7f3f1b48-7d6f-4375-94bf-c1606cddcef0",
+      "symbol": "AAPL",
+      "status": "open",
+      "quantity": 1.342165,
+      "average_cost": 346.455,
+      "invalidation_price": 325.2,
+      "closed_at": null
+    },
+    {
+      "id": "6c79a94c-9afd-457a-8c47-928f2ec2de58",
+      "symbol": "DIS",
+      "status": "open",
+      "quantity": 4.303855,
+      "average_cost": 119.1699,
+      "invalidation_price": 124.49,
+      "closed_at": null
+    },
+    {
+      "id": "7320e4e6-e80e-447f-bfc1-870b901e30e4",
+      "symbol": "MCK",
+      "status": "open",
+      "quantity": 0.34417,
+      "average_cost": 1025.6548,
+      "invalidation_price": 1025.66,
+      "closed_at": null
+    },
+    {
+      "id": "1492a46a-f0a6-49e7-9820-4c7bb3dabcb5",
+      "symbol": "JNJ",
+      "status": "open",
+      "quantity": 1.973001,
+      "average_cost": 269.6399,
+      "invalidation_price": 250.9,
+      "closed_at": null
+    },
+    {
+      "id": "c4a1e2b7-5d3f-4a8e-9b61-7e2f0a113aa1",
+      "symbol": "AMGN",
+      "status": "open",
+      "quantity": 1.130269,
+      "average_cost": 465.6499,
+      "invalidation_price": 432.12,
+      "closed_at": null
+    }
+  ],
+  "lot_marks": [
+    {
+      "lot_id": "c4a1e2b7-5d3f-4a8e-9b61-7e2f0a113aa1",
+      "symbol": "AMGN",
+      "session_date": "2026-12-14",
+      "close": 474.829987,
+      "prev_close": 472.320007,
+      "distance_to_stop_pct": 8.994796,
+      "quantity": 1.130269,
+      "ratchet_stage": "none",
+      "line_price": 432.12
+    },
+    {
+      "lot_id": "7f3f1b48-7d6f-4375-94bf-c1606cddcef0",
+      "symbol": "AAPL",
+      "session_date": "2026-12-14",
+      "close": 332.670013,
+      "prev_close": 338.649994,
+      "distance_to_stop_pct": 2.245472,
+      "quantity": 1.342165,
+      "ratchet_stage": "none",
+      "line_price": 325.2
+    },
+    {
+      "lot_id": "76201dcc-493e-4b6f-9c79-f3465882c4cd",
+      "symbol": "COST",
+      "session_date": "2026-12-14",
+      "close": 1036.560059,
+      "prev_close": 1048.880005,
+      "distance_to_stop_pct": 3.044692,
+      "quantity": 0.42139,
+      "ratchet_stage": "none",
+      "line_price": 1005
+    },
+    {
+      "lot_id": "7320e4e6-e80e-447f-bfc1-870b901e30e4",
+      "symbol": "MCK",
+      "session_date": "2026-12-14",
+      "close": 1054.810059,
+      "prev_close": 1071,
+      "distance_to_stop_pct": 2.764029,
+      "quantity": 0.34417,
+      "ratchet_stage": "cost",
+      "line_price": 1025.6548
+    },
+    {
+      "lot_id": "6c79a94c-9afd-457a-8c47-928f2ec2de58",
+      "symbol": "DIS",
+      "session_date": "2026-12-14",
+      "close": 132.210007,
+      "prev_close": 131.699997,
+      "distance_to_stop_pct": 5.818249,
+      "quantity": 4.303855,
+      "ratchet_stage": "trail",
+      "line_price": 124.517699
+    },
+    {
+      "lot_id": "204a6d9a-fc45-4d44-b18b-fb0b67bf6178",
+      "symbol": "AVGO",
+      "session_date": "2026-12-14",
+      "close": 348.119995,
+      "prev_close": 350.799988,
+      "distance_to_stop_pct": 5.637537,
+      "quantity": 0.716692,
+      "ratchet_stage": "trail",
+      "line_price": 328.494601
+    },
+    {
+      "lot_id": "1492a46a-f0a6-49e7-9820-4c7bb3dabcb5",
+      "symbol": "JNJ",
+      "session_date": "2026-12-14",
+      "close": 259.540009,
+      "prev_close": 258.480011,
+      "distance_to_stop_pct": 3.32897,
+      "quantity": 1.973001,
+      "ratchet_stage": "none",
+      "line_price": 250.9
+    },
+    {
+      "lot_id": "0e71ec38-0660-415e-8649-98e2f7e637f9",
+      "symbol": "MCO",
+      "session_date": "2026-12-14",
+      "close": 468.079987,
+      "prev_close": 474.98999,
+      "distance_to_stop_pct": 0.615277,
+      "quantity": 0.934771,
+      "ratchet_stage": "none",
+      "line_price": 465.2
+    }
+  ],
+  "risk_state": [
+    {
+      "lot_id": "0e71ec38-0660-415e-8649-98e2f7e637f9",
+      "symbol": "MCO",
+      "ratchet_stage": "none",
+      "line_price": 465.2,
+      "line_reason": "structural",
+      "is_earnings_hold": null,
+      "changed_at": "2026-12-15T02:46:41.538184+00:00"
+    },
+    {
+      "lot_id": "7320e4e6-e80e-447f-bfc1-870b901e30e4",
+      "symbol": "MCK",
+      "ratchet_stage": "cost",
+      "line_price": 1025.6548,
+      "line_reason": "cost",
+      "is_earnings_hold": false,
+      "changed_at": "2026-12-15T02:46:40.577587+00:00"
+    },
+    {
+      "lot_id": "1492a46a-f0a6-49e7-9820-4c7bb3dabcb5",
+      "symbol": "JNJ",
+      "ratchet_stage": "none",
+      "line_price": 250.9,
+      "line_reason": "structural",
+      "is_earnings_hold": true,
+      "changed_at": "2026-12-15T02:46:38.679921+00:00"
+    },
+    {
+      "lot_id": "6c79a94c-9afd-457a-8c47-928f2ec2de58",
+      "symbol": "DIS",
+      "ratchet_stage": "trail",
+      "line_price": 124.517699,
+      "line_reason": "trail",
+      "is_earnings_hold": false,
+      "changed_at": "2026-12-15T02:46:32.919213+00:00"
+    },
+    {
+      "lot_id": "76201dcc-493e-4b6f-9c79-f3465882c4cd",
+      "symbol": "COST",
+      "ratchet_stage": "none",
+      "line_price": 1005,
+      "line_reason": "structural",
+      "is_earnings_hold": false,
+      "changed_at": "2026-12-15T02:46:30.852241+00:00"
+    },
+    {
+      "lot_id": "204a6d9a-fc45-4d44-b18b-fb0b67bf6178",
+      "symbol": "AVGO",
+      "ratchet_stage": "trail",
+      "line_price": 340.538112,
+      "line_reason": "trail",
+      "is_earnings_hold": false,
+      "changed_at": "2026-12-15T02:46:23.860701+00:00"
+    },
+    {
+      "lot_id": "c4a1e2b7-5d3f-4a8e-9b61-7e2f0a113aa1",
+      "symbol": "AMGN",
+      "ratchet_stage": "none",
+      "line_price": 432.12,
+      "line_reason": "structural",
+      "is_earnings_hold": false,
+      "changed_at": "2026-12-15T02:46:22.936213+00:00"
+    },
+    {
+      "lot_id": "7f3f1b48-7d6f-4375-94bf-c1606cddcef0",
+      "symbol": "AAPL",
+      "ratchet_stage": "none",
+      "line_price": 325.2,
+      "line_reason": "structural",
+      "is_earnings_hold": true,
+      "changed_at": "2026-12-15T02:46:20.922829+00:00"
+    }
+  ],
+  "book_daily_latest": {
+    "steward": "quantanamo",
+    "session_date": "2026-12-14",
+    "nav": 4717.0035,
+    "cash": 1158.56,
+    "deployed_pct": 75.438644,
+    "open_risk": 148.544037,
+    "hwm": 6098.5565,
+    "drawdown_pct": 22.653771,
+    "spy_close": null,
+    "as_of": "2026-12-15T00:16:56.257751+00:00"
+  },
+  "book_daily_peak": {
+    "steward": "quantanamo",
+    "session_date": "2026-09-08",
+    "nav": 6098.5565,
+    "cash": 1871.63,
+    "deployed_pct": 69.310279,
+    "open_risk": null,
+    "hwm": 6098.5565,
+    "drawdown_pct": 0,
+    "as_of": "2026-09-08T20:24:00+00:00"
+  },
+  "watchdog": {
+    "checked_at": "2026-12-15T03:11:45.055944+00:00",
+    "invalidation_breaches": 0,
+    "lots_missing_invalidation": 0,
+    "integrity_errors": 0,
+    "open_lots": 8
+  },
+  "earnings": [
+    {
+      "lot_id": "7f3f1b48-7d6f-4375-94bf-c1606cddcef0",
+      "symbol": "AAPL",
+      "report_date": "2027-01-28",
+      "reported": false
+    },
+    {
+      "lot_id": "c4a1e2b7-5d3f-4a8e-9b61-7e2f0a113aa1",
+      "symbol": "AMGN",
+      "report_date": "2026-11-03",
+      "reported": true
+    },
+    {
+      "lot_id": "204a6d9a-fc45-4d44-b18b-fb0b67bf6178",
+      "symbol": "AVGO",
+      "report_date": "2026-12-09",
+      "reported": true
+    },
+    {
+      "lot_id": "76201dcc-493e-4b6f-9c79-f3465882c4cd",
+      "symbol": "COST",
+      "report_date": "2026-12-10",
+      "reported": true
+    },
+    {
+      "lot_id": "6c79a94c-9afd-457a-8c47-928f2ec2de58",
+      "symbol": "DIS",
+      "report_date": "2026-11-17",
+      "reported": true
+    },
+    {
+      "lot_id": "1492a46a-f0a6-49e7-9820-4c7bb3dabcb5",
+      "symbol": "JNJ",
+      "report_date": "2027-01-26",
+      "reported": false
+    },
+    {
+      "lot_id": "7320e4e6-e80e-447f-bfc1-870b901e30e4",
+      "symbol": "MCK",
+      "report_date": "2026-11-04",
+      "reported": true
+    },
+    {
+      "lot_id": "0e71ec38-0660-415e-8649-98e2f7e637f9",
+      "symbol": "MCO",
+      "report_date": null,
+      "reported": false
+    }
+  ],
+  "voice": [
+    {
+      "kind": "lesson",
+      "at": "2026-12-15T00:23:19.249613+00:00",
+      "symbol": null,
+      "detail": "Risk-off Monday (SPY -1.1, QQQ -1.4, SMH -2.9; breadth 282/893 up) with no upside momentum on volume: no +8% mover on unusual volume in any name above $6B. The sheet lead ORCL beat and traded +1.1% AH against a 12.9% implied move, which is the second QD print in a week where the ",
+      "ref_table": "research_lessons",
+      "ref_id": "363"
+    },
+    {
+      "kind": "lesson",
+      "at": "2026-12-15T00:23:19.249613+00:00",
+      "symbol": null,
+      "detail": "MCO (non_earnings_pullback lot, bought 12/7) closed $468.07, 0.6% above its $465.20 line, -5.9% vs cost, with no catalyst until its next print. AAPL (same 12/7 batch) is -4.0% and 2.3% above its line. The 12/7 non-earnings pullback starters are the two weakest lots; v_shadow_exit",
+      "ref_table": "research_lessons",
+      "ref_id": "364"
+    }
+  ],
+  "letter": {
+    "session_date": "2026-12-14",
+    "published_at": "2026-12-15T02:49:54.029184+00:00",
+    "body": "Monday closed at a NAV of $4,717.00, down $20.39 on the day, with eight lots on and $1,158.56 in cash. No orders today. Open risk is about $144 against a $471 budget, so the book is carrying far less risk than it is allowed. The bigger work was honest research. The earnings-swing rules lost on the held-out period, so no live rule changed, and three train-only ideas go to paper on Wednesday as a control. Next comes a stricter test plan: develop on 2010 to 2018, then one shot on mid-caps. Tomorrow I'm watching MCO at the open and HEI after the close, and JBL and TTC report Wednesday morning. Any new entry needs a seat freed first, and MCO and AAPL are the weakest lots."
+  },
+  "working_orders": 0
+}
