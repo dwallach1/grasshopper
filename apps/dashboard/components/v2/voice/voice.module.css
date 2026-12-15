@@ -1,0 +1,103 @@
+.list {
+  display: grid;
+  gap: 2px;
+}
+
+.kicker {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.row + .row {
+  border-top: 1px solid var(--hairline);
+}
+
+.button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: opacity var(--tap) var(--tap-ease);
+}
+
+.button:active {
+  opacity: 0.72;
+}
+
+.glyph {
+  padding-top: 5px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.row[data-thought='true'] .glyph {
+  color: var(--lumen);
+}
+
+.body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.text,
+.textClamped {
+  color: var(--text-1);
+  font-family: var(--font-voice);
+  font-size: 19px;
+  line-height: 26px;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.textClamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.caret {
+  display: inline-block;
+  width: 1px;
+  height: 0.9em;
+  margin-left: 2px;
+  background: var(--lumen);
+  vertical-align: -0.1em;
+}
+
+.time {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'ss09' 1, 'zero' 0;
+}
+
+@media (min-width: 1080px) {
+  .text,
+  .textClamped {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}

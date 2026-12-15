@@ -277,7 +277,7 @@ function LotCell({ lot, onProof }: { lot: LotModel; onProof: (proof: FigureProof
   return (
     <article className="v2-lot" data-symbol-lot={lot.symbol}>
       <header>
-        <span className="v2-lot-symbol">{lot.symbol}</span>
+        <a className="v2-lot-symbol" href={`/lot/${lot.symbol}`}>{lot.symbol}</a>
         {stage === null ? null : <span className="v2-lot-stage" data-stage={lot.stage.value ?? undefined}>{stage}</span>}
       </header>
       <div className="v2-lot-figures">

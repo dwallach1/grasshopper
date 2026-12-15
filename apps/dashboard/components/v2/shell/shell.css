@@ -1013,3 +1013,12 @@ a.v2-subword:hover {
     animation: none;
   }
 }
+
+/* WS4: lot tiles link to /lot/[symbol]. */
+a.v2-lot-symbol {
+  text-decoration: none;
+}
+
+a.v2-lot-symbol:hover {
+  color: var(--text-1);
+}
