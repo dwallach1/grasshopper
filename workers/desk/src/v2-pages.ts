@@ -10,6 +10,8 @@
  * ASSETS binding by desk-api.ts. They are not public pages, so a browser gets 404.
  */
 
+import { asRecord, parseJson, type Json } from '../../../apps/dashboard/lib/desk-v2/live/merge';
+
 type Assets = { fetch(input: Request | string): Promise<Response> };
 
 type V2Pages = { readonly lot: ReadonlySet<string>; readonly letter: ReadonlySet<string> };
@@ -22,18 +24,16 @@ export function isV2PagePath(path: string): boolean {
   return path.startsWith('/v2-base/') || PAGE.test(path);
 }
 
-function listOf(value: unknown): ReadonlySet<string> {
-  return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
+function listOf(value: Json | undefined): ReadonlySet<string> {
+  return new Set(Array.isArray(value) ? value.filter((item): item is string => item === String(item)) : []);
 }
 
 async function loadPages(assets: Assets, origin: string): Promise<V2Pages | null> {
   try {
     const response = await assets.fetch(new Request(origin + '/v2-pages.json'));
     if (!response.ok) return null;
-    const body: unknown = await response.json();
-    if (body === null || typeof body !== 'object') return null;
-    const record = body as Record<string, unknown>;
-    return { lot: listOf(record.lot), letter: listOf(record.letter) };
+    const record = asRecord(parseJson(await response.text()) ?? undefined);
+    return record === null ? null : { lot: listOf(record.lot), letter: listOf(record.letter) };
   } catch {
     return null;
   }
