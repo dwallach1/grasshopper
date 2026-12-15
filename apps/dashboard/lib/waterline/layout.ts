@@ -123,9 +123,9 @@ export function orderStrands(input: WaterlineInput): WaterlineStrand[] {
 }
 
 function coreWidth(weight: number | null): number {
-  if (weight === null || !Number.isFinite(weight) || weight <= 0) return 0.75;
-  // 0 → 0.75px, 25% of NAV or more → 2px. Fine filaments, never tubes.
-  return 0.75 + 1.25 * Math.sqrt(Math.min(weight, 0.25) / 0.25);
+  if (weight === null || !Number.isFinite(weight) || weight <= 0) return 0.6;
+  // 0 → 0.6px, 15% of NAV or more → 2.2px. Fine filaments, never tubes.
+  return 0.6 + 1.6 * (Math.min(weight, 0.15) / 0.15);
 }
 
 function labelCharacters(strand: WaterlineStrand): number {
