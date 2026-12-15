@@ -70,6 +70,19 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
     'steward_paper_signals',
     // official SPY closes (supabase/schemas/123_benchmark_closes.sql; spy_closes.py)
     'upsert_benchmark_closes',
+    // orrery daily marks, ratchet, book, narration, letters, paper scores, pass marks
+    'steward_lot_mark_inputs',
+    'upsert_lot_daily_marks',
+    'upsert_lot_risk_state',
+    'steward_book_daily_inputs',
+    'upsert_book_daily_state',
+    'append_agent_narration',
+    'steward_narration_sources',
+    'append_daily_letter',
+    'upsert_paper_rule_daily',
+    'steward_normalize_pass_reasons',
+    'steward_pass_mark_inputs',
+    'upsert_decision_session_marks',
   ]),
   oddsborne_worker: new Set([
     'steward_entry_guidance',

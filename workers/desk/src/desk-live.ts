@@ -5,6 +5,7 @@ import {
   PUBLIC_LIVE_INTERVAL_MS,
   toPublicDeskSnapshot,
 } from '@quantanamo/contracts/desk-snapshot';
+import { orreryBundle, type OrreryBundle } from '@quantanamo/contracts/orrery';
 import { readBoundedJson } from '@quantanamo/shared/http';
 import { isPublishableKey } from '../../../apps/dashboard/lib/auth-public';
 import { assembleTeam } from '../../../apps/dashboard/lib/desk-team';
@@ -336,6 +337,7 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     earnings?: unknown;
     benchmarks?: unknown;
     paperSignals?: unknown;
+    orrery?: unknown;
     lesson_waits?: unknown;
     shadows?: unknown;
     clipDispositions?: unknown;
@@ -394,6 +396,7 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
     earnings: asJsonRows(bag.earnings),
     benchmarks: asJsonRows(bag.benchmarks),
     paperSignals: asJsonRows(bag.paperSignals),
+    orrery: readOrrery(bag.orrery),
     lessonWaits: asJsonRows(bag.lesson_waits),
     shadows: asJsonRows(bag.shadows),
   });
@@ -414,6 +417,39 @@ export function assemblePublicBundle(raw: unknown): PublicDeskServe {
   }
   const json = JSON.stringify(published);
   return { desk: published, json, generated_at: published.generated_at };
+}
+
+function readOrrery(value: unknown): OrreryBundle | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const bag = value as Record<string, { value?: unknown; missing_reason?: string | null } | undefined>;
+  const rows = (key: string): unknown[] | null => {
+    const section = bag[key];
+    if (!section || typeof section !== 'object') return null;
+    if (section.missing_reason) return null;
+    return Array.isArray(section.value) ? section.value : null;
+  };
+  const reason = (key: string) => bag[key]?.missing_reason ?? null;
+  return orreryBundle({
+    lotMarks: rows('lot_marks'),
+    riskState: rows('risk_state'),
+    riskLog: rows('risk_log'),
+    bookDaily: rows('book_daily'),
+    narration: rows('narration'),
+    timeline: rows('timeline'),
+    letters: rows('letters'),
+    paperRules: rows('paper_rules'),
+    sessionMarks: rows('session_marks'),
+  }, {
+    lotMarks: reason('lot_marks'),
+    riskState: reason('risk_state'),
+    riskLog: reason('risk_log'),
+    bookDaily: reason('book_daily'),
+    narration: reason('narration'),
+    timeline: reason('timeline'),
+    letters: reason('letters'),
+    paperRules: reason('paper_rules'),
+    sessionMarks: reason('session_marks'),
+  });
 }
 
 function readNotes(value: unknown): string[] {

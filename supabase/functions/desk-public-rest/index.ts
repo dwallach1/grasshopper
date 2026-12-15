@@ -57,6 +57,10 @@ const ALLOWED_TABLES = new Set([
   'equity_implied_moves', 'v_equity_earnings_scorecard',
   // Official SPY closes and paper signals. Service role reads them. desk_public_reader is not granted.
   'benchmark_closes', 'quantanamo_paper_signals',
+  // Orrery series. Service role reads them. desk_public_reader is not granted.
+  'lot_daily_marks', 'lot_risk_state', 'lot_risk_state_log', 'book_daily_state',
+  'agent_narration', 'daily_letter', 'paper_rule_daily', 'decision_session_marks',
+  'v_decision_timeline',
   // Open lessons and the test each one waits on. Optional until migration 20261020180000.
   'v_open_lesson_tests',
   // Shadow candidates and the earnings sheet label. Optional until migration 20261023180000.
@@ -102,6 +106,22 @@ const PUBLIC_FILL_LIMIT = 40;
 /** Above the Theses rationale cap (180) so truncate-and-match still agrees. */
 const PUBLIC_TEXT = 220;
 const PUBLIC_RECENT_MS = 21 * 24 * 60 * 60 * 1000;
+
+/**
+ * PostgREST max_rows is 1000 (supabase/config.toml). Stay under it.
+ * Newest first, so a silent cap cannot drop the recent sessions the way SPY did.
+ */
+const ORRERY_QUERIES = {
+  lotMarks: 'lot_daily_marks?select=lot_id,symbol,session_date,open,high,low,close,prev_close,day_change_pct,distance_to_stop_pct,unrealized_pnl,risk_to_stop,quantity,ratchet_stage,line_price&order=session_date.desc,lot_id.desc&limit=720',
+  riskState: 'lot_risk_state?select=lot_id,symbol,ratchet_stage,line_price,line_reason,high_water_price,risk_to_stop_usd,is_earnings_hold,seat_index,changed_at&order=changed_at.desc&limit=200',
+  riskLog: 'lot_risk_state_log?select=lot_id,session_date,symbol,ratchet_stage,line_price,line_reason,high_water_price&order=session_date.desc,lot_id.desc&limit=200',
+  bookDaily: 'book_daily_state?select=steward,session_date,nav,cash,deployed_pct,open_risk,hwm,drawdown_pct,open_lots,realized_pnl_day,spy_close,unit,as_of&order=session_date.desc,steward.asc&limit=400',
+  narration: 'agent_narration?select=id,ts,steward,kind,text,symbol,related_ids,refs&published=eq.true&order=ts.desc&limit=240',
+  timeline: 'v_decision_timeline?select=kind,action,at,steward,symbol,detail,ref_table,ref_id,lot_id,pass_reason,horizon_price,horizon_at,mark_1,mark_5,mark_20&order=at.desc&limit=400',
+  letters: 'daily_letter?select=steward,session_date,body,numbers,published_at&order=session_date.desc&limit=60',
+  paperRules: 'paper_rule_daily?select=rule_id,session_date,signals_n,paper_return,cumulative_return,holdout_flag&order=session_date.desc,rule_id.asc&limit=400',
+  sessionMarks: 'decision_session_marks?select=decision_id,sessions,session_date,close,observed_at&order=observed_at.desc&limit=400',
+} as const;
 const ACCOUNT_COLS = 'observed_at,account_label,total_value,equity_value,cash,buying_power,source';
 const AGENTIC_FILTER = 'account_label=ilike.*Agentic*';
 
@@ -250,6 +270,7 @@ function restPath(url: URL): string | null {
     suffix === '/bundle/public' || suffix === 'bundle/public' || raw.endsWith('/bundle/public')
   ) return '/bundle/public';
   if (suffix === '/bundle' || suffix === 'bundle' || raw.endsWith('/bundle')) return '/bundle';
+  if (suffix === '/search' || suffix === 'search' || raw.endsWith('/search')) return '/search';
   const path = suffix.startsWith('/rest/v1/') ? suffix : `/rest/v1/${suffix.replace(/^\//, '')}`;
   return path === '/rest/v1' ? null : path;
 }
@@ -601,6 +622,80 @@ async function publicAccountWindow(failures: string[]): Promise<{ accountLatest:
   return { accountLatest: latest, accountFirst: first };
 }
 
+function proveRows(
+  rows: unknown[] | null,
+  source: string,
+  asOf: string | null,
+  missingReason: string | null,
+): { value: unknown[] | null; source: string; as_of: string | null; missing_reason: string | null } {
+  if (rows === null) {
+    return { value: null, source, as_of: null, missing_reason: missingReason ?? 'not_stored' };
+  }
+  return { value: rows, source, as_of: rows.length ? asOf : null, missing_reason: null };
+}
+
+function firstText(rows: unknown[] | null, key: string): string | null {
+  const row = rows?.[0];
+  if (!row || typeof row !== 'object') return null;
+  const value = (row as Record<string, unknown>)[key];
+  return typeof value === 'string' && value ? value : null;
+}
+
+/** A missing orrery table is not_stored. It does not fail the book, and it is not a zero. */
+async function restGetOrrery(query: string): Promise<{ rows: unknown[] | null; missingReason: string | null }> {
+  const table = query.split('?')[0] ?? '';
+  if (!ALLOWED_TABLES.has(table)) return { rows: null, missingReason: 'not_stored' };
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
+  await acquireRestSlot();
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/${query}`, {
+      headers: restHeaders(),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (response.status === 404) return { rows: null, missingReason: 'not_stored' };
+    if (!response.ok) {
+      console.error(JSON.stringify({ event: 'desk_orrery_read_failed', table, status: response.status }));
+      return { rows: null, missingReason: 'read_failed' };
+    }
+    const body: unknown = await response.json();
+    return { rows: Array.isArray(body) ? body : [], missingReason: null };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'desk_orrery_read_failed',
+      table,
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return { rows: null, missingReason: 'read_failed' };
+  } finally {
+    releaseRestSlot();
+  }
+}
+
+async function buildOrrery(): Promise<Record<string, unknown>> {
+  const [lotMarks, riskState, riskLog, bookDaily, narration, timeline, letters, paperRules, sessionMarks] = await Promise.all([
+    restGetOrrery(ORRERY_QUERIES.lotMarks),
+    restGetOrrery(ORRERY_QUERIES.riskState),
+    restGetOrrery(ORRERY_QUERIES.riskLog),
+    restGetOrrery(ORRERY_QUERIES.bookDaily),
+    restGetOrrery(ORRERY_QUERIES.narration),
+    restGetOrrery(ORRERY_QUERIES.timeline),
+    restGetOrrery(ORRERY_QUERIES.letters),
+    restGetOrrery(ORRERY_QUERIES.paperRules),
+    restGetOrrery(ORRERY_QUERIES.sessionMarks),
+  ]);
+  return {
+    lot_marks: proveRows(lotMarks.rows, 'lot_daily_marks', firstText(lotMarks.rows, 'session_date'), lotMarks.missingReason),
+    risk_state: proveRows(riskState.rows, 'lot_risk_state', firstText(riskState.rows, 'changed_at'), riskState.missingReason),
+    risk_log: proveRows(riskLog.rows, 'lot_risk_state_log', firstText(riskLog.rows, 'session_date'), riskLog.missingReason),
+    book_daily: proveRows(bookDaily.rows, 'book_daily_state', firstText(bookDaily.rows, 'as_of'), bookDaily.missingReason),
+    narration: proveRows(narration.rows, 'agent_narration', firstText(narration.rows, 'ts'), narration.missingReason),
+    timeline: proveRows(timeline.rows, 'v_decision_timeline', firstText(timeline.rows, 'at'), timeline.missingReason),
+    letters: proveRows(letters.rows, 'daily_letter', firstText(letters.rows, 'published_at'), letters.missingReason),
+    paper_rules: proveRows(paperRules.rows, 'paper_rule_daily', firstText(paperRules.rows, 'session_date'), paperRules.missingReason),
+    session_marks: proveRows(sessionMarks.rows, 'decision_session_marks', firstText(sessionMarks.rows, 'observed_at'), sessionMarks.missingReason),
+  };
+}
+
 async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unknown>> {
     const failures: string[] = [];
     const since = mode === 'public' ? new Date(Date.now() - PUBLIC_RECENT_MS).toISOString() : '';
@@ -653,6 +748,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       restGet('benchmark_closes?select=symbol,session_date,close&symbol=eq.SPY&order=session_date.desc&limit=1000', true),
       restGet('quantanamo_paper_signals?select=session_date,rule_id,symbol,action,paper_price&order=session_date.asc&limit=500', true),
     ]);
+    const orrery = await buildOrrery();
     refuseManySectionFailures(failures);
     const body: Record<string, unknown> = Object.fromEntries(required);
     body.beliefs = beliefRows;
@@ -699,6 +795,7 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
       earnings,
       benchmarks,
       paperSignals,
+      orrery,
       lesson_waits: lessonWaits,
       shadows,
       clipDispositions,
@@ -810,6 +907,36 @@ export async function handleBundle(
   }
 }
 
+async function handleSearch(url: URL): Promise<Response> {
+  const q = (url.searchParams.get('q') || '').trim();
+  if (q.length < 2) {
+    return Response.json({ results: [], source: 'agent_narration,daily_letter', missing_reason: null });
+  }
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (!supabaseUrl || !serviceKey) {
+    return Response.json({ results: null, missing_reason: 'not_stored' }, { status: 503 });
+  }
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/desk_text_search`, {
+    method: 'POST',
+    headers: { ...restHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p: { q, limit: 20 } }),
+  });
+  if (response.status === 404) {
+    return Response.json({ results: null, source: 'agent_narration,daily_letter', missing_reason: 'not_stored' });
+  }
+  if (!response.ok) {
+    console.error(JSON.stringify({ event: 'desk_text_search_failed', status: response.status }));
+    return Response.json({ results: null, source: 'agent_narration,daily_letter', missing_reason: 'read_failed' });
+  }
+  const body: unknown = await response.json();
+  return Response.json({
+    results: Array.isArray(body) ? body : [],
+    source: 'agent_narration,daily_letter',
+    missing_reason: null,
+  });
+}
+
 async function onRequest(req: Request): Promise<Response> {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
@@ -819,6 +946,7 @@ async function onRequest(req: Request): Promise<Response> {
   const waitMs = req.headers.get(DESK_HEALTH_WAIT_HEADER) === '1' ? HEALTH_REFRESH_WAIT_MS : 0;
   if (path === '/bundle/public') return handleBundle('public', { waitForRefreshMs: waitMs });
   if (path === '/bundle') return handleBundle('full', { waitForRefreshMs: waitMs });
+  if (path === '/search') return handleSearch(url);
   if (!path) return Response.json({ error: 'Not found' }, { status: 404 });
   const match = TABLE_RE.exec(path);
   const table = match?.[1];
