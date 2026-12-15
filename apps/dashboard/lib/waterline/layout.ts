@@ -82,8 +82,8 @@ export type WaterlineLayout = {
 /** Grid typography: 11px Geist Mono, +0.06em tracking. */
 export const LABEL_CHAR_PX = 7.3;
 export const LABEL_LINE_PX = 14;
-const LABEL_GAP = 6;
-const LABEL_PAD = 6;
+const LABEL_GAP = 4;
+const LABEL_PAD = 2;
 const EDGE = 12;
 
 /** h = H · log1p(d / 1%) / log1p(12). Exact; the tests hold it to this. */

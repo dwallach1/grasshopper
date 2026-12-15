@@ -15,6 +15,19 @@ export type LabClientProps = {
   readonly reason: string | null;
 };
 
+const PT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+function ptStamp(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? 'no signal' : PT.format(at) + ' PT';
+}
+
 export function LabClient({ lots, generatedAt, renderer, still, reason }: LabClientProps) {
   const [wide, setWide] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -28,8 +41,8 @@ export function LabClient({ lots, generatedAt, renderer, still, reason }: LabCli
   return (
     <div className={styles.page}>
       <header className={styles.head}>
-        <span>WATERLINE LAB</span>
-        <span>{generatedAt === null ? 'no signal' : 'snapshot ' + generatedAt.slice(0, 10)}</span>
+        <span>WATERLINE</span>
+        <span>{generatedAt === null ? 'no signal' : 'snapshot ' + ptStamp(generatedAt)}</span>
       </header>
       {reason !== null ? <p className={styles.note}>fixture: {reason}</p> : null}
       <section className={styles.stage}>
