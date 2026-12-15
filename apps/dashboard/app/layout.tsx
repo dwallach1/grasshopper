@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 
 import { isPublicDesk, publicDeskOrigin } from '../lib/desk-mode';
+import { SensePresence } from '../lib/sense/sense-presence';
 import './globals.css';
 
 const publicOrigin = publicDeskOrigin();
@@ -27,6 +28,20 @@ export const metadata: Metadata = {
       : 'Preregister. Break. Learn. Deploy.',
     images: ['/og.png'],
   },
+  applicationName: 'Orrery',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Orrery',
+  },
+  icons: {
+    icon: [
+      { url: '/orrery/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/orrery/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/orrery/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -49,6 +64,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body>
+        <SensePresence />
         {publicDesk ? (
           <>
             <div className="edge-top" aria-hidden="true" />
