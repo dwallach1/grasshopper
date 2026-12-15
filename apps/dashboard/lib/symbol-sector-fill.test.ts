@@ -50,10 +50,10 @@ describe('symbol sector fill', () => {
       }
       upserts.push(args);
       return { ok: true, symbol: args.symbol, theme_id: 'sector_utilities' };
-    }, null);
+    }, null, { fetchImpl: async () => { throw new Error('no network'); } });
     expect(report.ok).toBe(false);
-    expect(report.retry).toEqual(['NONE']);
-    expect(report.error).toBe('FINANCIAL_DATASETS_API_KEY not set');
+    expect(report.note).toContain('SEC SIC');
+    expect(report.retry).toEqual([{ symbol: 'NONE', error: 'no network' }]);
     expect(upserts).toEqual([{
       symbol: 'FIXT',
       sector: 'Utilities',
@@ -76,31 +76,31 @@ describe('symbol sector fill', () => {
     expect(upserts).toEqual([{ symbol: 'ZZQZ', sector: null, industry: 'Nowhere', source: SOURCE }]);
   });
 
-  test('a 404 is stored as no_sector and a 402 does not mark the names still waiting', async () => {
-    const upserts: string[] = [];
+  test('a known CIK is stored and an unknown ticker is not given a sector', async () => {
+    const upserts: Array<Record<string, unknown>> = [];
     const fetchImpl = async (url: string) => {
-      const ticker = new URL(url).searchParams.get('ticker');
-      if (ticker === 'AMAT') {
-        return new Response(JSON.stringify({ ticker: 'AMAT', sector: 'Producer Manufacturing', industry: 'Industrial Machinery' }), { status: 200 });
+      if (url.includes('company_tickers.json')) {
+        return new Response(JSON.stringify({ '0': { ticker: 'AMAT', cik_str: 6951 } }), { status: 200 });
       }
-      if (ticker === 'NONE') return new Response('missing', { status: 404 });
-      return new Response('{"error":"prepaid balance exhausted"}', { status: 402 });
+      if (url.endsWith('CIK0000006951.json')) {
+        return new Response(JSON.stringify({ sic: '3559', sicDescription: 'Special Industry Machinery' }), { status: 200 });
+      }
+      return new Response('missing', { status: 404 });
     };
     const report = await fillSymbolSectors(async (fn, args) => {
-      if (fn === 'symbol_sector_gaps') return { symbols: ['AMAT', 'NONE', 'ZZZZ'] };
+      if (fn === 'symbol_sector_gaps') return { symbols: ['AMAT', 'NONE'] };
       if (fn === 'symbol_sector_vault') return { rows: [] };
-      upserts.push(String(args.symbol));
-      return {
-        ok: true,
-        symbol: args.symbol,
-        skip_reason: args.sector ? null : 'no_sector',
-      };
-    }, 'test-key', { fetchImpl });
-    expect(report.ok).toBe(true);
-    expect(report.skip).toBe('financialdatasets_credit_exhausted');
-    expect(report.unfetched).toEqual(['ZZZZ']);
-    expect(upserts).toEqual(['AMAT', 'NONE']);
-    expect(report.no_sector).toEqual(['NONE']);
+      upserts.push(args);
+      return { ok: true, symbol: args.symbol };
+    }, null, { fetchImpl });
+    expect(report.ok).toBe(false);
+    expect(upserts).toEqual([{
+      symbol: 'AMAT',
+      sector: 'Special Industry Machinery',
+      industry: '3559',
+      source: 'sec_edgar_sic',
+    }]);
+    expect(report.retry).toEqual([{ symbol: 'NONE', error: 'sec edgar has no cik for this ticker' }]);
   });
 
   test('fetchFacts turns a 404 into an empty sector and does not send the key back', async () => {
@@ -122,7 +122,7 @@ describe('symbol sector fill', () => {
     expect(migration).toBe(schema);
     const index = readFileSync(join(root, 'supabase/functions/symbol-sector-fill/index.ts'), 'utf8');
     expect(index).toContain('authorized(request)');
-    expect(index).toContain('FINANCIAL_DATASETS_API_KEY');
+    expect(index).not.toContain('api.financialdatasets.ai');
     expect(index).toContain("error: 'unauthorized'");
     const config = readFileSync(join(root, 'supabase/config.toml'), 'utf8');
     expect(config).toContain('[functions.symbol-sector-fill]');

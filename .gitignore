@@ -27,6 +27,9 @@ credentials.*.json
 *.sqlite-wal
 .wrangler/
 
+# QUANTANAMO raw vendor cache. Derived event tables are committed.
+stewards/quantanamo/research/cache/raw/
+
 # Python environments, caches, and test output
 .venv/
 venv/

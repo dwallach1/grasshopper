@@ -64,6 +64,7 @@ import json
 import os
 import sys
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
@@ -823,7 +824,7 @@ def write_payload(doc: dict, *, execute: bool = False, now: datetime | None = No
 LOOSE_DAYS = 7
 OUTLIER_RATIO = Decimal("1.5")
 THIN_N = 5
-SCORE_SOURCE_FD = "financialdatasets_prices_day"
+SCORE_SOURCE_YAHOO = "yahoo_chart_1d"
 SCORE_SOURCE_RH = "robinhood_equity_historicals"
 PRICE_SOURCES = (
     "robinhood_historicals_rth_close",
@@ -1202,10 +1203,21 @@ def fetch_fd_prices(symbol: str, start: date, end: date, api_key: str) -> dict:
 
 
 def load_fd_prices(symbol: str, start: date, end: date):
-    key = _pass_marks()._api_key()
-    if not key:
-        raise SourceError("financialdatasets: FINANCIAL_DATASETS_API_KEY not set")
-    return fetch_fd_prices(symbol, start, end, key)
+    """Daily bars from Yahoo. The function name is old. No Financial Datasets call."""
+    data = Path(__file__).resolve().parent / "data"
+    if str(data) not in sys.path:
+        sys.path.insert(0, str(data))
+    from vendors import yahoo_daily
+    cache = Path(__file__).resolve().parent / "research" / "cache"
+    try:
+        rows = yahoo_daily(cache, symbol, start, end + timedelta(days=1))
+    except Exception as exc:
+        raise SourceError(f"yahoo chart: {type(exc).__name__}: {str(exc)[:200]}") from None
+    return {"prices": [
+        {"symbol": row["symbol"], "time": row["day"], "open": row["open"], "close": row["close"],
+         "high": row["high"], "low": row["low"], "volume": row.get("volume")}
+        for row in rows
+    ]}
 
 
 def _lesson_args(lot: dict, move: dict, summary: str) -> dict:
@@ -1420,7 +1432,7 @@ def score_from_loads(lots, *, execute: bool, now: datetime | None = None, load=N
         load=load or load_fd_prices,
         execute=execute,
         now=now_i,
-        source=SCORE_SOURCE_FD if load is None else SCORE_SOURCE_RH,
+        source=SCORE_SOURCE_YAHOO if load is None else SCORE_SOURCE_RH,
         caller_score=caller_score,
         caller_lesson=caller_lesson,
     )
@@ -1450,7 +1462,7 @@ def score_document(doc: dict, *, execute: bool, now: datetime | None = None,
     # A document with no historicals is scored from Financial Datasets.
     if not any(payloads_for(doc, str(lot.get("symbol") or "")) .get("historicals") is not None
                for lot in lots if isinstance(lot, dict)):
-        source = SCORE_SOURCE_FD
+        source = SCORE_SOURCE_YAHOO
     return score_lots(
         lots, load=load, execute=execute, now=now_i, source=source,
         caller_score=caller_score, caller_lesson=caller_lesson,

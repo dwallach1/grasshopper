@@ -516,7 +516,7 @@ class ScorePriceCommand(unittest.TestCase):
         self.assertEqual(row["action"], "scored")
         self.assertNotIn("price_source", row)
         self.assertNotIn("price_source", row["sql"])
-        self.assertIn('"score_source":"financialdatasets_prices_day"', row["sql"])
+        self.assertIn('"score_source":"yahoo_chart_1d"', row["sql"])
 
 
 if __name__ == "__main__":

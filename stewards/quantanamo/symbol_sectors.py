@@ -40,6 +40,7 @@ import urllib.request
 STEWARD = "quantanamo"
 FACTS_URL = "https://api.financialdatasets.ai/company/facts"
 SOURCE = "financialdatasets_company_facts"
+EDGAR_SOURCE = "sec_edgar_sic"
 TIMEOUT = 20
 DEFAULT_SECRETS_FILE = "/home/box/sand-data/box-secrets.json"
 
@@ -202,7 +203,35 @@ def _default_caller(fn: str, args: dict):
     raise SourceError(f"unknown ledger function {fn}")
 
 
-def populate(caller, api_key: str | None, *, dry_run: bool = False, limit: int | None = None) -> dict:
+def edgar_sector(symbol: str) -> dict | None:
+    """SIC description from SEC submissions. None when the ticker is not in the SEC list.
+
+    A network failure raises SourceError. A company with no SIC description returns
+    a row whose sector is null. Nothing is guessed.
+    """
+    from pathlib import Path
+    import sys
+    data = Path(__file__).resolve().parent / "data"
+    if str(data) not in sys.path:
+        sys.path.insert(0, str(data))
+    from vendors import company_tickers, sic_for
+    cache = Path(__file__).resolve().parent / "research" / "cache"
+    cik = company_tickers(cache).get(symbol.upper())
+    if cik is None:
+        return None
+    found = sic_for(cache, cik)
+    if found is None:
+        return {"symbol": symbol.upper(), "sector": None, "industry": None, "source": EDGAR_SOURCE}
+    return {
+        "symbol": symbol.upper(),
+        "sector": found.get("sector"),
+        "industry": found.get("industry"),
+        "source": EDGAR_SOURCE,
+    }
+
+
+def populate(caller, api_key: str | None = None, *, dry_run: bool = False, limit: int | None = None,
+             sectors=None) -> dict:
     """Vault first, then the API for whatever is still a gap. No hardcoded sectors."""
     gaps = _rows(caller("symbol_sector_gaps", {}), "symbols")
     if limit is not None:
@@ -228,41 +257,42 @@ def populate(caller, api_key: str | None, *, dry_run: bool = False, limit: int |
         else:
             wrote.append({"symbol": symbol, "via": "vault", **(caller("upsert_symbol_sector", args) or {})})
         wanted.discard(symbol)
-    if wanted and not api_key:
-        return {
-            "ok": False,
-            "wrote": wrote,
-            "retry": sorted(wanted),
-            "error": "FINANCIAL_DATASETS_API_KEY not set",
-        }
+    # The paid company-facts API is not called. A missing key used to stop the fill.
+    # SIC comes from EDGAR. api_key is accepted and ignored so older callers still run.
+    del api_key
+    lookup = sectors or edgar_sector
     pending = sorted(wanted)
-    credit = None
-    unfetched: list[str] = []
-    for index, symbol in enumerate(pending):
+    for symbol in pending:
         try:
-            args = fetch_facts(symbol, api_key or "")
-        except CreditExhausted as exc:
-            credit = str(exc)[:300]
-            unfetched = pending[index:]
-            break
+            args = lookup(symbol)
         except SourceError as exc:
             retried.append({"symbol": symbol, "error": str(exc)[:200]})
             continue
+        if args is None:
+            retried.append({"symbol": symbol, "error": "sec edgar has no cik for this ticker"})
+            continue
+        args = {
+            "symbol": symbol,
+            "sector": args.get("sector"),
+            "industry": args.get("industry"),
+            "source": args.get("source") or EDGAR_SOURCE,
+        }
         if dry_run:
-            wrote.append({"symbol": symbol, "via": "api", "sector": args["sector"], "dry_run": True})
+            wrote.append({"symbol": symbol, "via": "edgar", "sector": args["sector"], "dry_run": True})
             continue
         result = caller("upsert_symbol_sector", args) or {}
-        wrote.append({"symbol": symbol, "via": "api", **result})
-        if result.get("skip_reason") == "no_sector":
+        wrote.append({"symbol": symbol, "via": "edgar", **result})
+        if result.get("skip_reason") == "no_sector" or args.get("sector") is None:
             skipped.append(symbol)
-    report = {"ok": not retried, "wrote": len(wrote), "no_sector": skipped, "retry": retried, "rows": wrote}
-    if credit:
-        # The provider is out of balance. That is a skip, not a failed ticker.
-        report["skip"] = "financialdatasets_credit_exhausted"
-        report["skip_reason"] = credit
-        report["unfetched"] = unfetched
-        if not retried:
-            report["ok"] = True
+    report = {
+        "ok": not retried,
+        "wrote": wrote,
+        "no_sector": skipped,
+        "retry": retried,
+        "rows": wrote,
+        "degraded": False,
+        "note": "Sectors came from the SEC SIC description. No company-facts request was made.",
+    }
     return report
 
 

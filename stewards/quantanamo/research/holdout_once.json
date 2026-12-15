@@ -1,0 +1,26 @@
+{
+  "baseline": {
+    "n": 244,
+    "mean": -0.005573644410134271,
+    "median": -0.017213208246989964,
+    "hit": 0.4426229508196721,
+    "sharpe": -0.061070116972197684,
+    "deflated_sharpe": -0.17259164436378865,
+    "mean_ex_top2": -0.008145786400230897,
+    "max_drawdown": 0.17235303424039175,
+    "turnover_names": 107
+  },
+  "ratchet": {
+    "n": 225,
+    "mean": -0.002412038719561648,
+    "median": -0.0019357546093375835,
+    "hit": 0.4266666666666667,
+    "sharpe": -0.026325956796444488,
+    "deflated_sharpe": -0.14248093736497333,
+    "mean_ex_top2": -0.004943417552563841,
+    "max_drawdown": 0.13939498304246736,
+    "turnover_names": 104
+  },
+  "promote": false,
+  "rule": "PREREG holdout: n>=20, mean>baseline, mean ex top 2 > 0"
+}

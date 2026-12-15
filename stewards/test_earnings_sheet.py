@@ -570,8 +570,23 @@ class EarningsSheet(unittest.TestCase):
 
         missed = self.mod.fill_sectors_after_sheet(boom)
         self.assertFalse(missed["ok"])
+        self.assertTrue(missed["sheet_written"])
         self.assertIn("RuntimeError", missed["error"])
         self.assertIn("symbol-sector-fill", (HERE / "quantanamo" / "earnings_sheet.py").read_text())
+
+        def missing_key():
+            return {
+                "ok": False,
+                "wrote": [],
+                "retry": ["FIXT"],
+                "error": "FINANCIAL_DATASETS_API_KEY not set",
+            }
+
+        degraded = self.mod.fill_sectors_after_sheet(missing_key)
+        self.assertTrue(degraded["degraded"])
+        self.assertTrue(degraded["sheet_written"])
+        self.assertIn("sheet was still written", degraded["note"])
+        self.assertIn("No sector was guessed", degraded["note"])
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
  *
  * The cron gets a short ack. The fill keeps running. A body with "wait": true
  * holds the response until the fill finishes, for a dry run.
- * FINANCIAL_DATASETS_API_KEY is the function secret. It is never logged.
+ * The fill reads SIC descriptions from the SEC. It does not call Financial Datasets.
  */
 import { fillSymbolSectors, type LedgerCaller } from './fill.ts';
 
@@ -96,6 +96,8 @@ function summary(report: {
   skip?: string;
   unfetched?: string[];
   error?: string;
+  degraded?: boolean;
+  degraded_reason?: string;
 }): Record<string, unknown> {
   return {
     event: 'symbol_sector_fill',
@@ -106,6 +108,7 @@ function summary(report: {
     ...(report.skip ? { skip: report.skip } : {}),
     ...(report.unfetched ? { unfetched: report.unfetched.length } : {}),
     ...(report.error ? { error: report.error } : {}),
+    ...(report.degraded ? { degraded: true, degraded_reason: report.degraded_reason } : {}),
   };
 }
 
@@ -137,8 +140,7 @@ Deno.serve(async (request: Request) => {
     return json(400, { ok: false, error: 'body is not JSON' });
   }
 
-  const apiKey = Deno.env.get('FINANCIAL_DATASETS_API_KEY')?.trim() || null;
-  const run = () => fillSymbolSectors(ledgerCaller(base, key), apiKey, { limit });
+  const run = () => fillSymbolSectors(ledgerCaller(base, key), null, { limit });
 
   if (wait) {
     try {
