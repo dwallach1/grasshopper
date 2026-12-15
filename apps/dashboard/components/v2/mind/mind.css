@@ -1,0 +1,367 @@
+/* WATERLINE v2 · Mind. Calm serif, mono for every number, a hairline for every edge. */
+
+.mind-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: var(--page-top) var(--space-page) calc(var(--tab-h) + var(--page-bottom) + 40px);
+}
+
+.mind-main { min-width: 0; max-width: 760px; }
+
+.mind-title-big {
+  margin: 26px 0 0;
+  color: var(--text-1);
+  font-family: var(--font-voice);
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 38px;
+  text-wrap: balance;
+}
+
+.mind-lead {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-family: var(--font-voice);
+  font-size: 19px;
+  line-height: 27px;
+  text-wrap: pretty;
+}
+
+/* ---------- the test ledger ---------- */
+
+.mind-ledger {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  margin-top: 26px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mind-ledger > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 0 12px;
+}
+
+.mind-ledger > div + div { padding-left: 16px; border-left: 1px solid var(--hairline); }
+
+.mind-ledger b {
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 40px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'ss09' 1;
+}
+
+.mind-ledger > div[data-tone='survived'] b { color: var(--lumen); }
+
+.mind-ledger span {
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mind-ledger-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--hairline);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- theses ---------- */
+
+.mind-h2 {
+  margin: 30px 0 12px;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mind-h2 span { margin-left: 8px; color: var(--text-3); letter-spacing: 0.03em; text-transform: none; }
+
+.mind-theses {
+  display: grid;
+  grid-auto-columns: 232px;
+  grid-auto-flow: column;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--space-page));
+  padding: 0 var(--space-page) 6px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.mind-theses::-webkit-scrollbar { display: none; }
+
+.mind-thesis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  scroll-snap-align: start;
+}
+
+.mind-thesis-top { display: flex; align-items: baseline; justify-content: space-between; }
+
+.mind-thesis-status {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mind-thesis[data-status='hardening'] .mind-thesis-status { color: var(--text-2); }
+
+.mind-thesis-conf {
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-thesis h3 {
+  margin: 0;
+  color: var(--text-1);
+  font-family: var(--font-voice);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 23px;
+}
+
+.mind-spark { display: block; overflow: visible; }
+.mind-spark-mid { stroke: var(--hairline-strong); stroke-dasharray: 2 3; }
+.mind-spark-path { fill: none; stroke: var(--lumen); stroke-width: 1.25; stroke-linejoin: round; }
+
+.mind-spark-none {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.mind-falsifier {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-family: var(--font-voice);
+  font-size: 15px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* ---------- filter + stream ---------- */
+
+.mind-filters {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  margin: 28px calc(-1 * var(--space-page)) 0;
+  padding: 10px var(--space-page);
+  overflow-x: auto;
+  background: linear-gradient(to bottom, var(--abyss) 78%, transparent);
+  scrollbar-width: none;
+}
+
+.mind-filters::-webkit-scrollbar { display: none; }
+
+.mind-filters button {
+  appearance: none;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin: 0;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--tap) var(--tap-ease), color var(--tap) var(--tap-ease);
+}
+
+.mind-filters button span { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mind-filters button[aria-pressed='true'] { background: var(--text-1); box-shadow: none; color: var(--abyss); }
+.mind-filters button[aria-pressed='true'] span { color: color-mix(in oklch, var(--abyss) 60%, transparent); }
+
+.mind-month-h {
+  margin: 26px 0 4px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mind-list { margin: 0; padding: 0; list-style: none; }
+
+.mind-item { padding: 16px 0 14px; border-bottom: 1px solid var(--hairline); }
+
+.mind-kicker {
+  margin: 0 0 6px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.mind-glyph { display: inline-block; width: 16px; color: var(--text-2); }
+.mind-item[data-status='survived'] .mind-glyph,
+.mind-item[data-status='up'] .mind-glyph { color: var(--lumen); }
+.mind-item[data-status='killed'] .mind-glyph,
+.mind-item[data-status='down'] .mind-glyph { color: var(--ember); }
+.mind-title { color: var(--text-2); }
+.mind-fig { font-variant-numeric: tabular-nums; }
+.mind-fig b { color: var(--text-1); font-weight: 500; }
+.mind-fig b[data-dir='down'] { color: var(--ember); }
+.mind-retired { color: var(--text-3); text-transform: none; }
+
+.mind-text {
+  margin: 0;
+  color: var(--text-1);
+  font-family: var(--font-voice);
+  font-size: 18px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.mind-item[data-status='retired'] .mind-text,
+.mind-item[data-kind='belief'] .mind-text { color: var(--text-2); }
+
+.mind-missing { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
+
+.mind-more summary { list-style: none; cursor: pointer; }
+.mind-more summary::-webkit-details-marker { display: none; }
+.mind-more[open] summary { display: none; }
+
+.mind-more-label {
+  display: block;
+  margin-top: 4px;
+  color: var(--lumen);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mind-proof {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  line-height: 14px;
+}
+
+.mind-stream[data-filter]:not([data-filter='all']) .mind-item { display: none; }
+.mind-stream[data-filter='beliefs'] .mind-item[data-keys~='beliefs'],
+.mind-stream[data-filter='lessons'] .mind-item[data-keys~='lessons'],
+.mind-stream[data-filter='survived'] .mind-item[data-keys~='survived'],
+.mind-stream[data-filter='killed'] .mind-item[data-keys~='killed'],
+.mind-stream[data-filter='retired'] .mind-item[data-keys~='retired'],
+.mind-stream[data-filter='retired-lessons'] .mind-item[data-keys~='retired-lessons'] { display: block; }
+
+.mind-stream[data-filter='all'][data-older='hidden'] .mind-month[data-recent='false'] { display: none; }
+
+.mind-item { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+
+.mind-older {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 18px 0 0;
+  padding: 14px 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mind-older:hover { color: var(--text-1); }
+
+.mind-foot {
+  margin-top: 28px;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (min-width: 1080px) {
+  .mind-frame {
+    display: grid;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    width: min(1440px, 100%);
+    margin-inline: auto;
+    padding: 28px 0 56px;
+  }
+
+  .mind-main { max-width: none; padding-right: 24px; }
+
+  .mind-title-big { max-width: 880px; margin-top: 40px; font-size: 48px; line-height: 52px; }
+  .mind-lead { max-width: 720px; font-size: 20px; line-height: 29px; }
+
+  .mind-ledger { max-width: 720px; }
+
+  .mind-theses {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .mind-filters { margin: 36px 0 0; padding: 12px 0; }
+  .mind-month, .mind-foot { max-width: 760px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mind-filters button { transition: none; }
+}
