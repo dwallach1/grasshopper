@@ -1,0 +1,152 @@
+.page {
+  min-height: 100vh;
+  background: #05060a;
+  color: #e8ecf4;
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  padding: 28px 32px 64px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-end;
+  border-bottom: 1px solid #1c2230;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+}
+
+.kicker {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a93a6;
+  margin: 0 0 6px;
+}
+
+.title {
+  font-family: "Instrument Serif", "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 42px;
+  line-height: 0.95;
+  margin: 0;
+}
+
+.budget {
+  margin: 8px 0 0;
+  color: #8a93a6;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+
+.controls button {
+  background: #0b0e16;
+  color: #e8ecf4;
+  border: 1px solid #1c2230;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.controls button[data-on='true'] {
+  border-color: #ffb547;
+  color: #ffb547;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.card {
+  background: #0b0e16;
+  border: 1px solid #1c2230;
+  padding: 12px 12px 14px;
+  min-width: 0;
+}
+
+.card h2 {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+
+.stage {
+  height: 280px;
+  background: #05060a;
+  border: 1px solid #1c2230;
+}
+
+.stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.props {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 10px 0 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.props div {
+  display: contents;
+}
+
+.props dt {
+  color: #8a93a6;
+}
+
+.props dd {
+  margin: 0;
+  color: #e8ecf4;
+}
+
+.calls {
+  margin: 8px 0 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: #7aa2ff;
+}
+
+.hero {
+  grid-column: 1 / -1;
+}
+
+.hero .stage {
+  height: 560px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.webgpu canvas {
+  width: 100%;
+  height: 280px;
+  display: block;
+  background: #05060a;
+  border: 1px solid #1c2230;
+}
+
+.webgpu figcaption {
+  margin-top: 8px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: #ffb547;
+}
