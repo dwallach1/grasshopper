@@ -19,6 +19,7 @@ import type { DeskPayload } from '../../../apps/dashboard/lib/ledger-types';
 import { basesFor, isV2View, projectV2, type V2Bases } from '../../../apps/dashboard/lib/desk-v2/live/project';
 import { asRecord, parseJson, type Row } from '../../../apps/dashboard/lib/desk-v2/live/merge';
 
+import { handleDeskRaw, RAW_PATH } from './desk-raw';
 import {
   errorFields,
   liveReaderReady,
@@ -148,6 +149,10 @@ export async function handleDeskApi(
 
   if (path === '/api/health' && request.method === 'GET') {
     return handleHealth(request, env, loadLive);
+  }
+
+  if (path === RAW_PATH) {
+    return handleDeskRaw(request, env, ctx);
   }
 
   if (path === '/api/desk') {

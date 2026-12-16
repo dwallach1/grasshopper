@@ -1,31 +1,21 @@
 /**
- * Last-good /bundle body in public.desk_public_bundle.
- * service_role only. A missing table or a lock row (ready=false) is a miss,
- * and the caller rebuilds. The payload is never invented here.
+ * Bundle response helpers for the legacy /bundle endpoints.
+ *
+ * desk_public_bundle (the Postgres-cached UI blob) is retired: nothing here
+ * reads or writes it. /bundle is computed on read and cached only at the
+ * Cloudflare edge by the desk Worker. New clients use /raw (raw.ts).
  */
 
 export const BUNDLE_FRESH_MS = 45_000;
-/** /api/health only. Desk never waits on a rebuild. */
+/** /api/health only. Kept for header compatibility; there is no rebuild to wait on. */
 export const HEALTH_REFRESH_WAIT_MS = 3_000;
-export const HEALTH_REFRESH_POLL_MS = 200;
 /** Set by the desk Worker on /api/health. Absent on /api/desk. */
 export const DESK_HEALTH_WAIT_HEADER = 'x-desk-health-wait';
 export const DESK_BUNDLE_REFRESHING_HEADER = 'x-desk-bundle-refreshing';
 export const LEDGER_SNAPSHOT_AT_HEADER = 'x-ledger-snapshot-at';
 export const LEDGER_MARK_AT_HEADER = 'x-ledger-mark-at';
-const WAIT_ATTEMPTS = 40;
-const WAIT_DELAY_MS = 500;
 
 export type BundleSlot = 'public' | 'full';
-export type RefreshClaim = 'claimed' | 'busy' | 'unavailable';
-
-export type StoredBundle = {
-  slot: BundleSlot;
-  generatedAt: string;
-  payload: Record<string, unknown>;
-  refreshFailed: boolean;
-  fresh: boolean;
-};
 
 function denoEnv(name: string): string {
   const deno = (globalThis as {
@@ -52,7 +42,6 @@ function authHeaders(prefer?: string): Headers {
 function logEvent(event: string, fields: Record<string, unknown>): void {
   console.error(JSON.stringify({ event, ...fields }));
 }
-
 /** A stored book has the core arrays the assembler reads. `{}` is a lock, not a book. */
 export function usableBundlePayload(payload: unknown): payload is Record<string, unknown> {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
@@ -119,156 +108,3 @@ export async function readLedgerFreshness(): Promise<LedgerFreshness | null> {
   }
 }
 
-export async function readDeskBundle(slot: BundleSlot, now = Date.now()): Promise<StoredBundle | null> {
-  try {
-    const base = supabaseBase();
-    if (!base || !denoEnv('SUPABASE_SERVICE_ROLE_KEY')) return null;
-    const response = await fetch(
-      `${base}/rest/v1/desk_public_bundle?id=eq.${slot}&select=id,generated_at,payload,ready,refresh_failed_at&limit=1`,
-      { headers: authHeaders() },
-    );
-    if (!response.ok) return null;
-    const body: unknown = await response.json();
-    if (!Array.isArray(body) || !body[0] || typeof body[0] !== 'object') return null;
-    const row = body[0] as Record<string, unknown>;
-    if (row.ready !== true) return null;
-    if (typeof row.generated_at !== 'string' || !usableBundlePayload(row.payload)) return null;
-    return {
-      slot,
-      generatedAt: row.generated_at,
-      payload: { ...row.payload, generated_at: row.generated_at },
-      refreshFailed: typeof row.refresh_failed_at === 'string' && row.refresh_failed_at.length > 0,
-      fresh: bundleIsFresh(row.generated_at, now),
-    };
-  } catch (error) {
-    logEvent('desk_public_bundle_read_failed', {
-      slot,
-      error: error instanceof Error ? error.message : 'unknown',
-    });
-    return null;
-  }
-}
-
-export async function claimDeskRefresh(slot: BundleSlot): Promise<RefreshClaim> {
-  try {
-    const base = supabaseBase();
-    if (!base || !denoEnv('SUPABASE_SERVICE_ROLE_KEY')) return 'unavailable';
-    const response = await fetch(`${base}/rest/v1/rpc/claim_desk_public_refresh`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ p_id: slot }),
-    });
-    if (!response.ok) return 'unavailable';
-    const body: unknown = await response.json();
-    if (body === true) return 'claimed';
-    if (body === false) return 'busy';
-    return 'unavailable';
-  } catch (error) {
-    logEvent('desk_public_bundle_claim_failed', {
-      slot,
-      error: error instanceof Error ? error.message : 'unknown',
-    });
-    return 'unavailable';
-  }
-}
-
-export async function saveDeskBundle(
-  slot: BundleSlot,
-  generatedAt: string,
-  payload: Record<string, unknown>,
-): Promise<boolean> {
-  try {
-    const base = supabaseBase();
-    if (!base || !denoEnv('SUPABASE_SERVICE_ROLE_KEY')) return false;
-    if (!usableBundlePayload(payload)) return false;
-    const response = await fetch(`${base}/rest/v1/desk_public_bundle?on_conflict=id`, {
-      method: 'POST',
-      headers: authHeaders('resolution=merge-duplicates,return=minimal'),
-      body: JSON.stringify({
-        id: slot,
-        ready: true,
-        generated_at: generatedAt,
-        payload: { ...payload, generated_at: generatedAt },
-        refresh_started_at: null,
-        refresh_failed_at: null,
-      }),
-    });
-    if (!response.ok) {
-      logEvent('desk_public_bundle_save_failed', { slot, status: response.status });
-      return false;
-    }
-    return true;
-  } catch (error) {
-    logEvent('desk_public_bundle_save_failed', {
-      slot,
-      error: error instanceof Error ? error.message : 'unknown',
-    });
-    return false;
-  }
-}
-
-export async function markDeskRefreshFailed(slot: BundleSlot): Promise<void> {
-  try {
-    const base = supabaseBase();
-    if (!base || !denoEnv('SUPABASE_SERVICE_ROLE_KEY')) return;
-    const response = await fetch(`${base}/rest/v1/desk_public_bundle?id=eq.${slot}`, {
-      method: 'PATCH',
-      headers: authHeaders('return=minimal'),
-      body: JSON.stringify({
-        refresh_failed_at: new Date().toISOString(),
-        refresh_started_at: null,
-      }),
-    });
-    if (!response.ok) {
-      logEvent('desk_public_bundle_fail_mark_failed', { slot, status: response.status });
-    }
-  } catch (error) {
-    logEvent('desk_public_bundle_fail_mark_failed', {
-      slot,
-      error: error instanceof Error ? error.message : 'unknown',
-    });
-  }
-}
-
-export function scheduleBundleRefresh(work: Promise<void>): void {
-  const runtime = (globalThis as {
-    EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void };
-  }).EdgeRuntime;
-  if (typeof runtime?.waitUntil === 'function') {
-    runtime.waitUntil(work);
-    return;
-  }
-  void work;
-}
-
-/**
- * Poll until a refresh stores a newer book, or the budget runs out.
- * Does not start a second fan-out. The caller already holds or joined the single-flight lock.
- */
-export async function pollNewerBundle(
-  slot: BundleSlot,
-  previousGeneratedAt: string,
-  waitMs: number,
-): Promise<StoredBundle | null> {
-  const previousMs = Date.parse(previousGeneratedAt);
-  const deadline = Date.now() + Math.max(0, waitMs);
-  while (Date.now() < deadline) {
-    const remaining = deadline - Date.now();
-    await new Promise((resolve) => setTimeout(resolve, Math.min(HEALTH_REFRESH_POLL_MS, Math.max(remaining, 1))));
-    const stored = await readDeskBundle(slot);
-    if (!stored) continue;
-    const nextMs = Date.parse(stored.generatedAt);
-    if (Number.isFinite(nextMs) && (!Number.isFinite(previousMs) || nextMs > previousMs)) return stored;
-  }
-  return null;
-}
-
-/** Used when another isolate holds the first-build lock and this request has nothing to serve yet. */
-export async function waitForDeskBundle(slot: BundleSlot): Promise<StoredBundle | null> {
-  for (let attempt = 0; attempt < WAIT_ATTEMPTS; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, WAIT_DELAY_MS));
-    const stored = await readDeskBundle(slot);
-    if (stored) return stored;
-  }
-  return null;
-}

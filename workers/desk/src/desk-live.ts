@@ -22,7 +22,6 @@ import {
   LEDGER_MARK_AT_HEADER,
   LEDGER_SNAPSHOT_AT_HEADER,
 } from '../../../supabase/functions/desk-public-rest/bundle-cache';
-import { marketSessionHealth, shouldWarmDeskBundle } from './desk-health';
 
 /** Match the phone poll so a live GET does not re-assemble inside the interval. */
 export const LIVE_CACHE_MS = PUBLIC_LIVE_INTERVAL_MS;
@@ -246,48 +245,6 @@ async function fetchPublicDeskServe(
   serve.ledger_snapshot_at = headerTime(response, LEDGER_SNAPSHOT_AT_HEADER);
   serve.ledger_mark_at = headerTime(response, LEDGER_MARK_AT_HEADER);
   return serve;
-}
-
-/**
- * Touch /bundle/public during the core session so the stored book does not
- * sit for hours. The edge function returns the last good row immediately and
- * refreshes it off this request. Holidays, weekends, and the time after an
- * early close do not fetch.
- */
-export async function warmDeskBundleIfSession(
-  env: DeskReaderEnv,
-  now = Date.now(),
-): Promise<'warmed' | 'closed' | 'unconfigured' | 'failed'> {
-  const session = marketSessionHealth(now);
-  if (!shouldWarmDeskBundle(now)) {
-    console.error(JSON.stringify({
-      event: 'desk_bundle_warm_skipped',
-      status: session.status,
-      date: session.date,
-    }));
-    return 'closed';
-  }
-  if (!liveReaderReady(env)) {
-    console.error(JSON.stringify({ event: 'desk_bundle_warm_unconfigured' }));
-    return 'unconfigured';
-  }
-  const base = (env.DESK_SUPABASE_URL || '').replace(/\/$/, '');
-  const response = await fetch(`${base}/bundle/public`, {
-    headers: {
-      apikey: env.DESK_READER_APIKEY || '',
-      Authorization: `Bearer ${env.DESK_READER_APIKEY || ''}`,
-      Accept: 'application/json',
-    },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(25_000),
-  });
-  await response.body?.cancel();
-  console.error(JSON.stringify({
-    event: response.ok ? 'desk_bundle_warm' : 'desk_bundle_warm_failed',
-    status: response.status,
-    date: session.date,
-  }));
-  return response.ok ? 'warmed' : 'failed';
 }
 
 /** Zod-parse a `/bundle/public` body and publish the phone snapshot. */

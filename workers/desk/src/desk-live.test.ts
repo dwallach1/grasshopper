@@ -8,7 +8,6 @@ import {
   liveCacheMaxAge,
   loadPublicDeskServe,
   resetPublicDeskLiveCache,
-  warmDeskBundleIfSession,
 } from './desk-live';
 
 const localAnon =
@@ -343,28 +342,6 @@ describe('loadPublicDeskServe', () => {
     } finally {
       globalThis.fetch = original;
       resetPublicDeskLiveCache();
-    }
-  });
-
-  test('the warmer fetches on a half day and skips a holiday and the early close', async () => {
-    const original = globalThis.fetch;
-    const urls: string[] = [];
-    const waits: Array<string | null> = [];
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      urls.push(String(input));
-      waits.push(new Headers(init?.headers).get('x-desk-health-wait'));
-      return new Response('{}', { status: 200 });
-    }) as typeof fetch;
-    try {
-      expect(await warmDeskBundleIfSession(readerEnv, Date.parse('2026-11-26T17:00:00.000Z'))).toBe('closed');
-      expect(await warmDeskBundleIfSession(readerEnv, Date.parse('2026-11-27T18:00:00.000Z'))).toBe('closed');
-      expect(await warmDeskBundleIfSession(readerEnv, Date.parse('2026-11-28T16:00:00.000Z'))).toBe('closed');
-      expect(urls).toEqual([]);
-      expect(await warmDeskBundleIfSession(readerEnv, Date.parse('2026-11-27T16:00:00.000Z'))).toBe('warmed');
-      expect(urls).toEqual(['https://desk.example.test/functions/v1/desk-public-rest/bundle/public']);
-      expect(waits).toEqual([null]);
-    } finally {
-      globalThis.fetch = original;
     }
   });
 
