@@ -1,23 +1,25 @@
 /**
  * GET-only live desk reader for grasshopper-desk.
  * The public Worker has no JWT secret and no service_role. This function
- * SELECTs desk_public_reader tables and returns one bundle. Writes are 405.
+ * SELECTs allow-listed tables and never writes. Non-GET is 405.
+ *
+ *   GET /raw            desk.raw.v3 — normalized raw ledger rows (raw.ts). The app
+ *                       derives every view client-side from these.
+ *   GET /bundle[/public] legacy v1/v2 bundle, computed on read. It is NOT stored:
+ *                       desk_public_bundle is retired. The Worker edge-caches it.
+ *   GET /search         full-text search over narration and letters.
+ *
+ * The old /rest/v1/<table> passthrough is gone: it let any caller pick columns
+ * and rows (other accounts' snapshots, PLTR rows) from the allow-listed tables.
  */
 import {
-  type BundleSlot,
   type LedgerFreshness,
   DESK_HEALTH_WAIT_HEADER,
   HEALTH_REFRESH_WAIT_MS,
   bundleResponse,
-  claimDeskRefresh,
-  markDeskRefreshFailed,
-  pollNewerBundle,
-  readDeskBundle,
   readLedgerFreshness,
-  saveDeskBundle,
-  scheduleBundleRefresh,
-  waitForDeskBundle,
 } from './bundle-cache.ts';
+import { buildRaw, RAW_CACHE_CONTROL } from './raw.ts';
 import { attachPnlStart, PNL_TAIL_LIMIT } from './pnl-inception.ts';
 import {
   clipPublicNote,
@@ -47,6 +49,8 @@ const ALLOWED_TABLES = new Set([
   'meme_tokens', 'meme_positions', 'meme_orders', 'meme_fills', 'meme_pnl', 'meme_notes',
   'desk_agents', 'desk_domains', 'desk_domain_stewards', 'desk_accounts',
   'belief_updates', 'active_playbook_rules', 'thesis_domains', 'closed_clip_dispositions',
+  // desk.raw.v3 (/raw). Both are already granted SELECT to desk_public_reader.
+  'desk_rules', 'trade_outcomes',
   // Outcome ledger scorecard (security_invoker views; read-only).
   'v_steward_scorecard', 'v_steward_scorecard_weekly', 'v_steward_trend', 'v_thesis_scorecard',
   'v_decision_brier_vs_market',
@@ -69,7 +73,6 @@ const ALLOWED_TABLES = new Set([
   'v_owed_closed_clip_feedback',
 ]);
 
-const TABLE_RE = /^\/rest\/v1\/([a-z0-9_]+)$/;
 const AGENTIC_LAST4 = '7638';
 
 /**
@@ -271,6 +274,7 @@ function restPath(url: URL): string | null {
   ) return '/bundle/public';
   if (suffix === '/bundle' || suffix === 'bundle' || raw.endsWith('/bundle')) return '/bundle';
   if (suffix === '/search' || suffix === 'search' || raw.endsWith('/search')) return '/search';
+  if (suffix === '/raw' || suffix === 'raw' || raw.endsWith('/raw')) return '/raw';
   const path = suffix.startsWith('/rest/v1/') ? suffix : `/rest/v1/${suffix.replace(/^\//, '')}`;
   return path === '/rest/v1' ? null : path;
 }
@@ -809,24 +813,6 @@ async function buildBundle(mode: 'full' | 'public'): Promise<Record<string, unkn
     };
 }
 
-async function refreshBundle(mode: 'full' | 'public', slot: BundleSlot): Promise<void> {
-  try {
-    console.error(JSON.stringify({ event: 'desk_public_bundle_refresh', slot }));
-    const generatedAt = new Date().toISOString();
-    const body = await buildBundle(mode);
-    body.generated_at = generatedAt;
-    const saved = await saveDeskBundle(slot, generatedAt, body);
-    if (!saved) throw new Error('desk_public_bundle_save_failed');
-  } catch (error) {
-    console.error(JSON.stringify({
-      event: 'desk_public_bundle_refresh_failed',
-      slot,
-      error: error instanceof Error ? error.message : 'unknown',
-    }));
-    await markDeskRefreshFailed(slot);
-  }
-}
-
 export type BundleServeOptions = {
   /**
    * /api/health only. When the stored book is older than the fresh window,
@@ -846,53 +832,23 @@ function healthMeta(
 }
 
 /**
- * Serve the last good bundle. A fresh row returns immediately. An older row
- * returns immediately and one refresh runs in the background, unless this is
- * a health read: that one waits up to 3s for the same single-flight refresh.
- * A failed refresh keeps that row and sets X-Desk-Stale. Nothing here
- * substitutes an empty book for a core-table miss.
+ * Build the legacy bundle on read. Nothing is stored: desk_public_bundle is
+ * retired, so a read never turns into a Postgres write. The desk Worker caches
+ * the response at the edge (s-maxage + stale-while-revalidate), which bounds
+ * the fan-out to a few builds a minute however many people open the site.
+ * A core-table miss is a 503, never an empty book.
  */
 export async function handleBundle(
   mode: 'full' | 'public',
   options?: BundleServeOptions,
 ): Promise<Response> {
-  const slot: BundleSlot = mode;
   const waitMs = options?.waitForRefreshMs ?? 0;
-  let ledger: LedgerFreshness | null = null;
   try {
-    const [stored, freshness] = await Promise.all([
-      readDeskBundle(slot),
+    const [body, ledger] = await Promise.all([
+      buildBundle(mode),
       waitMs > 0 ? readLedgerFreshness() : Promise.resolve(null),
     ]);
-    ledger = freshness;
-    if (stored?.fresh) return bundleResponse(stored.payload, false, healthMeta(waitMs, false, ledger));
-    const claim = await claimDeskRefresh(slot);
-    if (stored) {
-      const refreshing = claim === 'claimed' || claim === 'busy';
-      if (claim === 'claimed') scheduleBundleRefresh(refreshBundle(mode, slot));
-      if (waitMs > 0 && refreshing) {
-        const updated = await pollNewerBundle(slot, stored.generatedAt, waitMs);
-        if (updated) return bundleResponse(updated.payload, updated.refreshFailed, healthMeta(waitMs, false, ledger));
-        console.error(JSON.stringify({
-          event: 'desk_public_bundle_health_stale',
-          slot,
-          generated_at: stored.generatedAt,
-          refreshing: true,
-        }));
-      }
-      return bundleResponse(stored.payload, stored.refreshFailed, healthMeta(waitMs, refreshing, ledger));
-    }
-    if (claim === 'busy') {
-      const waited = await waitForDeskBundle(slot);
-      if (waited) return bundleResponse(waited.payload, waited.refreshFailed, healthMeta(waitMs, false, ledger));
-      // The other refresh still holds the lock. A second fan-out would hit
-      // the same 8s statement timeout. The next request reads whatever it stored.
-      return Response.json({ error: 'Desk ledger unavailable' }, { status: 503 });
-    }
-    const generatedAt = new Date().toISOString();
-    const body = await buildBundle(mode);
-    body.generated_at = generatedAt;
-    await saveDeskBundle(slot, generatedAt, body);
+    body.generated_at = new Date().toISOString();
     return bundleResponse(body, false, healthMeta(waitMs, false, ledger));
   } catch (error) {
     console.error(JSON.stringify({
@@ -900,10 +856,23 @@ export async function handleBundle(
       mode,
       error: error instanceof Error ? error.message : 'unknown',
     }));
-    await markDeskRefreshFailed(slot);
-    const stored = await readDeskBundle(slot);
-    if (stored) return bundleResponse(stored.payload, true, healthMeta(waitMs, false, ledger));
     return Response.json({ error: 'Desk ledger unavailable' }, { status: 503 });
+  }
+}
+
+/** desk.raw.v3: raw rows only, read-only, PLTR scrubbed. See raw.ts. */
+export async function handleRaw(): Promise<Response> {
+  try {
+    const payload = await buildRaw((query) => restGetOnce(query, false));
+    return Response.json(payload, {
+      headers: { 'Cache-Control': RAW_CACHE_CONTROL, 'X-Desk-Schema': payload.schema },
+    });
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'desk_public_rest_raw_failed',
+      error: error instanceof Error ? error.message : 'unknown',
+    }));
+    return Response.json({ error: 'Desk ledger unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }
 
@@ -947,26 +916,8 @@ async function onRequest(req: Request): Promise<Response> {
   if (path === '/bundle/public') return handleBundle('public', { waitForRefreshMs: waitMs });
   if (path === '/bundle') return handleBundle('full', { waitForRefreshMs: waitMs });
   if (path === '/search') return handleSearch(url);
-  if (!path) return Response.json({ error: 'Not found' }, { status: 404 });
-  const match = TABLE_RE.exec(path);
-  const table = match?.[1];
-  if (!table || !ALLOWED_TABLES.has(table)) {
-    return Response.json({ error: 'Not found' }, { status: 404 });
-  }
-
-  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-  if (!supabaseUrl || !serviceKey) {
-    return Response.json({ error: 'Desk ledger unavailable' }, { status: 503 });
-  }
-
-  const upstream = `${supabaseUrl}${path}${url.search}`;
-  const response = await fetch(upstream, { method: 'GET', headers: restHeaders() });
-  const body = await response.arrayBuffer();
-  const headers = new Headers({ 'Cache-Control': 'no-store' });
-  const contentType = response.headers.get('Content-Type');
-  if (contentType) headers.set('Content-Type', contentType);
-  return new Response(body, { status: response.status, headers });
+  if (path === '/raw') return handleRaw();
+  return Response.json({ error: 'Not found' }, { status: 404 });
 }
 
 if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {

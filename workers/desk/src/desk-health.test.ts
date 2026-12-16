@@ -70,8 +70,9 @@ describe('desk health freshness', () => {
     expect(fresh.bundle_refreshing).toBe(false);
   });
 
-  test('the warmer cron covers the ET session in both EST and EDT', async () => {
+  test('there is no warm cron: reads are edge-cached raw rows, never a Postgres write', async () => {
     const wrangler = await Bun.file(new URL('../wrangler.jsonc', import.meta.url)).text();
-    expect(wrangler).toContain('"crons": ["* 13-21 * * MON-FRI"]');
+    expect(wrangler).not.toContain('"crons"');
+    expect(wrangler).not.toContain('"triggers"');
   });
 });
