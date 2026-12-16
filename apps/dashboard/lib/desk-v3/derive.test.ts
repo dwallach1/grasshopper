@@ -118,6 +118,21 @@ describe('sanitize', () => {
     expect(s.agent_narration.map((n) => n.id)).toEqual(['n1']);
     expect(s.research_lessons.map((l) => l.id)).toEqual([1]);
   });
+  test('redacts PLTR and Palantir in desk_rules prose and keeps the rules', () => {
+    const r = raw();
+    r.tables.desk_rules = [
+      { rule_id: 'deployment-philosophy-60-80', title: 'Deployment philosophy', purpose: 'Deploy with velocity.', mechanism: 'Never margin, never PLTR, equities only.', status: 'in_force', verdict: 'uphold', ruling_summary: 'Approved.', ruling_date: null },
+      { rule_id: 'old', title: 'pltr rule', purpose: 'Palantir shares.', mechanism: null, status: 'repealed', verdict: 'strike', ruling_summary: 'See PALANTIR filing.', ruling_date: null },
+    ];
+    const rules = sanitize(r).tables.desk_rules;
+    expect(rules.map((x) => x.rule_id)).toEqual(['deployment-philosophy-60-80', 'old']);
+    expect(rules[0]!.mechanism).toBe('Never margin, never restricted symbol, equities only.');
+    expect(rules[0]!.status).toBe('in_force');
+    expect(rules[1]!.title).toBe('restricted symbol rule');
+    expect(rules[1]!.purpose).toBe('restricted symbol shares.');
+    expect(rules[1]!.ruling_summary).toBe('See restricted symbol filing.');
+    expect(JSON.stringify(rules)).not.toMatch(/pltr|palantir/i);
+  });
   test('a missing table is [] and flagged, not zero', () => {
     const r = raw();
     delete (r.tables as Partial<RawTables>).trade_outcomes;

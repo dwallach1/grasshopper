@@ -58,15 +58,44 @@ const TEXT_KEYS: Record<string, readonly string[]> = {
   research_lessons: ['summary'],
   research_queue: ['topic', 'reason'],
   daily_letter: ['body'],
-  desk_rules: ['title'],
+  // desk_rules: see RULE_TEXT_KEYS. Rule prose is redacted, not dropped, so
+  // active rules stay visible.
   catalysts: ['summary'],
 };
+
+/**
+ * desk_rules prose can name the restricted symbol or company (e.g. the
+ * compliance line "never PLTR") in fields other than title. Redact those
+ * mentions in place so the rule itself stays intact.
+ */
+const RESTRICTED_TEXT = /\b(PLTR|Palantir)\b/gi;
+const RESTRICTED_REPLACEMENT = 'restricted symbol';
+const RULE_TEXT_KEYS = ['title', 'purpose', 'mechanism', 'ruling_summary'] as const;
+
+export function redactRestricted(text: string): string {
+  return text.replace(RESTRICTED_TEXT, RESTRICTED_REPLACEMENT);
+}
+
+function redactRule(r: Row): Row {
+  let out = r;
+  for (const k of RULE_TEXT_KEYS) {
+    const v = r[k];
+    if (typeof v === 'string') {
+      const red = redactRestricted(v);
+      if (red !== v) {
+        if (out === r) out = { ...r };
+        out[k] = red;
+      }
+    }
+  }
+  return out;
+}
 
 function isRow(v: unknown): v is Row {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** Post-read guard: no PLTR symbol, no text row that names PLTR, fills only for kept intents. */
+/** Post-read guard: no PLTR symbol, no text row that names PLTR, desk_rules prose redacted, fills only for kept intents. */
 export function scrubRaw(tables: Record<string, Row[]>): Record<string, Row[]> {
   const out: Record<string, Row[]> = {};
   for (const [table, rows] of Object.entries(tables)) {
@@ -77,6 +106,7 @@ export function scrubRaw(tables: Record<string, Row[]>): Record<string, Row[]> {
       return !textKeys.some((k) => typeof r[k] === 'string' && PLTR_TEXT.test(r[k] as string));
     });
   }
+  if (out.desk_rules) out.desk_rules = out.desk_rules.map(redactRule);
   const intents = new Set((out.trade_intents ?? []).map((r) => r.id));
   if (out.broker_fills) out.broker_fills = out.broker_fills.filter((f) => intents.has(f.trade_intent_id));
   return out;
