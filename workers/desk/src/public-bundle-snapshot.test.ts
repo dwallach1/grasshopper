@@ -104,6 +104,25 @@ describe('/raw (desk.raw.v3)', () => {
     expect(scrubRaw({ catalysts: [{ symbol: 'PLTR' }, { symbol: 'KMX' }] }).catalysts).toEqual([{ symbol: 'KMX' }]);
   });
 
+  test('redacts PLTR and Palantir in desk_rules prose and keeps the rules', () => {
+    const out = scrubRaw({
+      desk_rules: [
+        { rule_id: 'deployment-philosophy-60-80', title: 'Deployment philosophy', purpose: 'Deploy with velocity.', mechanism: 'Never margin, never PLTR, equities only.', status: 'in_force', ruling_summary: 'Approved.' },
+        { rule_id: 'old', title: 'pltr rule', purpose: 'Palantir shares.', mechanism: null, status: 'repealed', ruling_summary: 'See PALANTIR filing.' },
+        { rule_id: 'clean', title: 'Ratchet', purpose: null, mechanism: 'PLTRX and Palantirs stay as written.', status: 'in_force', ruling_summary: null },
+      ],
+    }).desk_rules!;
+    expect(out.map((r) => r.rule_id)).toEqual(['deployment-philosophy-60-80', 'old', 'clean']);
+    expect(out[0]!.mechanism).toBe('Never margin, never restricted symbol, equities only.');
+    expect(out[0]!.status).toBe('in_force');
+    expect(out[1]!.title).toBe('restricted symbol rule');
+    expect(out[1]!.purpose).toBe('restricted symbol shares.');
+    expect(out[1]!.ruling_summary).toBe('See restricted symbol filing.');
+    expect(out[1]!.mechanism).toBeNull();
+    expect(out[2]!.mechanism).toBe('PLTRX and Palantirs stay as written.');
+    expect(JSON.stringify(out)).not.toMatch(/\b(pltr|palantir)\b/i);
+  });
+
   test('every query is scoped: 7638 book, explicit columns, PLTR filtered at the source', () => {
     for (const src of RAW_SOURCES) {
       const q = src.query('2026-12-16');

@@ -75,6 +75,30 @@ const blocked = (symbol: string | null | undefined): boolean =>
 const mentionsBlocked = (text: string | null | undefined): boolean =>
   typeof text === 'string' && /\bPLTR\b/i.test(text);
 
+/** Matches the restricted symbol and the company name as whole words. */
+const RESTRICTED_TEXT = /\b(PLTR|Palantir)\b/gi;
+const RESTRICTED_REPLACEMENT = 'restricted symbol';
+const RULE_TEXT_KEYS = ['title', 'purpose', 'mechanism', 'ruling_summary'] as const;
+
+export function redactRestricted(text: string): string {
+  return text.replace(RESTRICTED_TEXT, RESTRICTED_REPLACEMENT);
+}
+
+function redactRule(rule: RawRule): RawRule {
+  let out = rule;
+  for (const k of RULE_TEXT_KEYS) {
+    const v = rule[k];
+    if (typeof v === 'string') {
+      const red = redactRestricted(v);
+      if (red !== v) {
+        if (out === rule) out = { ...rule };
+        out[k] = red;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Defense in depth: the edge already drops PLTR. Drop it again here, along with
  * narration, lessons and letters that name it, and coerce missing tables to [].
@@ -95,7 +119,8 @@ export function sanitize(raw: RawDesk): RawDesk {
     lot_risk_state: list('lot_risk_state').filter((r) => !blocked(r.symbol)),
     equity_implied_moves: list('equity_implied_moves').filter((r) => !blocked(r.symbol)),
     catalysts: list('catalysts').filter((r) => !blocked(r.symbol)),
-    desk_rules: list('desk_rules').filter((r) => !mentionsBlocked(r.title)),
+    // Rule prose is redacted, not dropped: active rules stay intact.
+    desk_rules: list('desk_rules').map(redactRule),
     research_lessons: list('research_lessons').filter((r) => !mentionsBlocked(r.summary)),
     research_queue: list('research_queue').filter((r) => !mentionsBlocked(r.topic) && !mentionsBlocked(r.reason)),
     agent_narration: list('agent_narration').filter((r) => !blocked(r.symbol) && !mentionsBlocked(r.text)),
