@@ -4,7 +4,14 @@
   python3 stewards/quantanamo/forward_track.py record --day 2026-12-16
   python3 stewards/quantanamo/forward_track.py record --day 2026-12-16 --events day.json
   python3 stewards/quantanamo/forward_track.py record --day 2026-12-16 --events day.json --execute
+  python3 stewards/quantanamo/forward_track.py build --day 2026-12-16 --out day.json
+  python3 stewards/quantanamo/forward_track.py daily --day 2026-12-16 --execute
+  python3 stewards/quantanamo/forward_track.py sync-ledger --since 2026-12-16 --execute
   python3 stewards/quantanamo/forward_track.py report
+
+build writes day.json with build_forward_events.py. daily builds the events file,
+records the day, and is the routine entrypoint. sync-ledger sends journal rows
+that are not in public.quantanamo_paper_signals yet, without touching the journal.
 
 A day before the lock session is refused. PLTR is refused. A bar after the
 record day is refused. A missing close is stored as null. --execute calls the
@@ -283,21 +290,102 @@ def record(day: date, events: list[dict], *, journal: Path, nominees: dict, exec
     fresh = append_journal(journal, rows)
     statements = [sql_for(row) for row in rows]
     wrote = []
+    ledger = None
     if execute:
-        sys.path.insert(0, str(HERE))
-        from steward_rpc import call
-        for row in fresh:
-            wrote.append(call("quantanamo", "steward_record_paper_signal", {
-                "session_date": row["session_date"],
-                "rule_id": row["rule_id"],
-                "symbol": row["symbol"],
-                "action": row["action"],
-                "paper_price": row["paper_price"],
-                "price_source": row["price_source"],
-                "note": row["note"],
-                "meta": row["meta"],
-            }))
-    return {"day": day.isoformat(), "rows": rows, "new": len(fresh), "sql": statements, "ledger": wrote, "paper_only": True}
+        # Every row decided for the day goes to the ledger, including rows that were
+        # already in the journal from a run without --execute. The RPC is idempotent
+        # on (session_date, rule_id, symbol, action).
+        ledger = sync_rows(rows, execute=True, reader=ledger_reader, writer=ledger_writer)
+        wrote = ledger["wrote"]
+    return {
+        "day": day.isoformat(), "rows": rows, "new": len(fresh), "sql": statements,
+        "ledger": wrote, "ledger_sync": ledger, "paper_only": True,
+    }
+
+
+def key_of(row: dict) -> tuple[str, str, str, str]:
+    return (str(row["session_date"])[:10], row["rule_id"], str(row["symbol"]).upper(), row["action"])
+
+
+def ledger_reader(since: str) -> list[dict]:
+    sys.path.insert(0, str(HERE))
+    from steward_rpc import call
+    result = call("quantanamo", "steward_paper_signals", {"since": since}, idempotent=True) or {}
+    if isinstance(result, dict):
+        return list(result.get("rows") or [])
+    return list(result or [])
+
+
+def ledger_writer(row: dict):
+    sys.path.insert(0, str(HERE))
+    from steward_rpc import call
+    return call("quantanamo", "steward_record_paper_signal", {
+        "session_date": row["session_date"],
+        "rule_id": row["rule_id"],
+        "symbol": row["symbol"],
+        "action": row["action"],
+        "paper_price": row["paper_price"],
+        "price_source": row["price_source"],
+        "note": row["note"],
+        "meta": row["meta"],
+    })
+
+
+def superseded_flats(rows: list[dict]) -> list[dict]:
+    """Flat rows for a day and rule that also has a buy or sell that day.
+
+    A flat written by a run with no events file is not a real flat once the day's
+    events show a buy. It stays in the journal but is not sent to the ledger.
+    """
+    acted = {(str(r["session_date"])[:10], r["rule_id"]) for r in rows if r.get("action") in ("buy", "sell")}
+    return [r for r in rows if r.get("action") == "flat" and (str(r["session_date"])[:10], r["rule_id"]) in acted]
+
+
+def sync_rows(rows: list[dict], *, execute: bool, reader=None, writer=None) -> dict:
+    for row in rows:
+        if str(row.get("symbol") or "").upper() == "PLTR":
+            raise RuntimeError("PLTR is not a paper signal")
+    skip = {key_of(r) for r in superseded_flats(rows)}
+    candidates = []
+    seen = set()
+    for row in rows:
+        key = key_of(row)
+        if key in skip or key in seen:
+            continue
+        seen.add(key)
+        candidates.append(row)
+    existing: set = set()
+    if candidates:
+        since = min(key_of(r)[0] for r in candidates)
+        existing = {key_of(r) for r in (reader or ledger_reader)(since)}
+    missing = [r for r in candidates if key_of(r) not in existing]
+    wrote = []
+    if execute:
+        send = writer or ledger_writer
+        for row in missing:
+            wrote.append(send(row))
+    return {
+        "candidates": len(candidates),
+        "already_in_ledger": len(candidates) - len(missing),
+        "missing": [dict(zip(("session_date", "rule_id", "symbol", "action"), key_of(r))) for r in missing],
+        "superseded_flats_skipped": [dict(zip(("session_date", "rule_id", "symbol", "action"), k)) for k in sorted(skip)],
+        "wrote": wrote,
+        "executed": execute,
+        "sql": [sql_for(r) for r in missing],
+    }
+
+
+def sync_ledger(journal: Path, *, since: str | None, until: str | None, execute: bool, reader=None, writer=None) -> dict:
+    rows = read_journal(journal)
+    if since:
+        rows = [r for r in rows if str(r["session_date"])[:10] >= since]
+    if until:
+        rows = [r for r in rows if str(r["session_date"])[:10] <= until]
+    out = sync_rows(rows, execute=execute, reader=reader, writer=writer)
+    out["journal"] = str(journal)
+    out["journal_rows"] = len(rows)
+    out["paper_only"] = True
+    return out
 
 
 def main(argv=None) -> int:
@@ -310,9 +398,33 @@ def main(argv=None) -> int:
     rec.add_argument("--execute", action="store_true")
     rep = sub.add_parser("report")
     rep.add_argument("--journal", type=Path, default=JOURNAL)
+    bld = sub.add_parser("build")
+    dly = sub.add_parser("daily")
+    sys.path.insert(0, str(HERE))
+    import build_forward_events
+    build_forward_events.add_arguments(bld)
+    build_forward_events.add_arguments(dly)
+    dly.add_argument("--execute", action="store_true")
+    syn = sub.add_parser("sync-ledger")
+    syn.add_argument("--journal", type=Path, default=JOURNAL)
+    syn.add_argument("--since")
+    syn.add_argument("--until")
+    syn.add_argument("--execute", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "report":
         print(json.dumps(report(read_journal(args.journal)), indent=2))
+        return 0
+    if args.command == "build":
+        return build_forward_events.run(args)
+    if args.command == "sync-ledger":
+        print(json.dumps(sync_ledger(args.journal, since=args.since, until=args.until, execute=args.execute), indent=2, default=str))
+        return 0
+    if args.command == "daily":
+        build_forward_events.run(args)
+        payload = json.loads(args.out.read_text())
+        events = payload if isinstance(payload, list) else payload.get("events") or []
+        out = record(_day(args.day), events, journal=args.journal, nominees=load_nominees(), execute=args.execute)
+        print(json.dumps(out, indent=2, default=str))
         return 0
     events = []
     if args.events:
