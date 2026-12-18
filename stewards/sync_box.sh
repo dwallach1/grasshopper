@@ -90,6 +90,8 @@ else
     "$here/quantanamo/pass_later.py:$box/quantanamo/pass_later.py"
     "$here/quantanamo/rule_flags.py:$box/quantanamo/rule_flags.py"
     "$here/quantanamo/forward_track.py:$box/quantanamo/forward_track.py"
+    "$here/quantanamo/build_forward_events.py:$box/quantanamo/build_forward_events.py"
+    "$here/quantanamo/pass_marks.py:$box/quantanamo/pass_marks.py"
     "$here/quantanamo/phase4_forward.py:$box/quantanamo/phase4_forward.py"
     "$here/quantanamo/research/phase3_nominees.json:$box/quantanamo/research/phase3_nominees.json"
     "$here/quantanamo/data/__init__.py:$box/quantanamo/data/__init__.py"

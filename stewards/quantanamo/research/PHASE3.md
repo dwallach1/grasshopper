@@ -62,6 +62,17 @@ python3 stewards/quantanamo/forward_track.py record --day 2026-12-16 --events da
 python3 stewards/quantanamo/forward_track.py report
 ```
 
+`build_forward_events.py` builds `day.json` for a record day from SEC EDGAR 8-K item 2.02 events, the SEC XBRL frames, and real daily bars (saved Robinhood `get_equity_historicals`, either the `bars` or the older `historicals` shape, else Yahoo daily chart bars, the study's price source). It writes the events that enter that day and the events behind open paper buys, never a bar after the record day, and never PLTR.
+
+```
+python3 stewards/quantanamo/forward_track.py build --day 2026-12-16 --out day.json
+python3 stewards/quantanamo/forward_track.py daily --day 2026-12-16 --out day.json --execute
+python3 stewards/quantanamo/forward_track.py sync-ledger --since 2026-12-16 --execute
+```
+
+`daily` builds the events file and records the day. With `--execute`, `record` and `daily` send every row decided for that day to the ledger, including rows a run without `--execute` had already journaled. `sync-ledger` sends journal rows that are not in `public.quantanamo_paper_signals` yet and never rewrites the journal. Both read the ledger first and skip rows already there, and the RPC itself ignores a duplicate `(session_date, rule_id, symbol, action)`. A flat row for a day and rule that also has a buy or sell that day came from a run with no events file. It stays in the journal and is not sent to the ledger.
+
+
 `--execute` calls `steward_record_paper_signal`. Without it, the command prints the SQL and appends `forward_journal.jsonl`, which is gitignored. A second write of the same day, rule, symbol, and action changes nothing.
 
 The ledger table is `public.quantanamo_paper_signals` (`20261215140000_quantanamo_paper_signals.sql`, mirrored as `supabase/schemas/122_quantanamo_paper_signals.sql`). It is not applied in this change. Grants are `quantanamo_worker` and `service_role` only. `desk_public_reader`, `oddsborne_worker`, and `bandit_worker` are revoked. The worker does not bypass row level security, and both functions are security invoker, so the table has `quantanamo_worker_select` (`using (true)`) and `quantanamo_worker_insert` (`with check (true)`). There is no update or delete policy, and no policy for any other role. The identity sequence is granted to the same two roles so an insert can allocate an id. The steward RPC allowlist adds the two function names on `quantanamo_worker` only.

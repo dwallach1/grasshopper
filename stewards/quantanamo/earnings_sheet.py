@@ -247,7 +247,8 @@ def _results(payload) -> list | None:
     data = _data(payload)
     if data is None:
         return None
-    for key in ("results", "prices", "historicals", "earnings"):
+    # Robinhood now returns daily bars under "bars"; older responses used "historicals".
+    for key in ("results", "prices", "bars", "historicals", "earnings"):
         rows = data.get(key)
         if isinstance(rows, list):
             return rows
@@ -258,7 +259,7 @@ def _per_symbol(payload) -> dict[str, object] | None:
     """A map of ticker to one raw response. A single MCP response is not a map."""
     if not isinstance(payload, dict) or not payload:
         return None
-    if any(key in payload for key in ("data", "results", "prices", "historicals", "earnings", "guide")):
+    if any(key in payload for key in ("data", "results", "prices", "bars", "historicals", "earnings", "guide")):
         return None
     out: dict[str, object] = {}
     for key, value in payload.items():
@@ -405,7 +406,9 @@ def _historical_rows(payload, symbol: str) -> list | None:
         if not isinstance(item, dict):
             continue
         named = _symbol(item.get("symbol") or item.get("ticker"))
-        nested = item.get("historicals")
+        nested = item.get("bars")
+        if not isinstance(nested, list):
+            nested = item.get("historicals")
         if named is not None and named != want:
             saw_other = True
             continue
@@ -439,6 +442,8 @@ def daily_bars(payload, symbol: str) -> dict[date, dict] | None:
 def bars_for(doc: dict, symbol: str) -> dict[date, dict] | None:
     """Bars for one symbol from a batched response or a per-symbol map. None when nothing was saved."""
     raw = doc.get("get_equity_historicals")
+    if raw is None:
+        raw = doc.get("bars")
     if raw is None:
         raw = doc.get("historicals")
     mapped = _per_symbol(raw)

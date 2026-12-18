@@ -589,5 +589,55 @@ class EarningsSheet(unittest.TestCase):
         self.assertIn("No sector was guessed", degraded["note"])
 
 
+class RobinhoodBarsKey(unittest.TestCase):
+    """Robinhood moved daily bars from "historicals" to "bars". Both shapes must parse the same."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load()
+
+    def _payloads(self, symbol: str):
+        old = _year_bars(self.mod, symbol, date.fromisoformat(REPORT), high="150", last_close="100",
+                         before_close="104", interpolated_high="999")
+        new = json.loads(json.dumps(old).replace('"historicals"', '"bars"'))
+        return old, new
+
+    def test_bars_and_historicals_parse_identically(self):
+        mod = self.mod
+        old, new = self._payloads("AAON")
+        self.assertNotEqual(old, new)
+        a = mod.daily_bars(old, "AAON")
+        b = mod.daily_bars(new, "AAON")
+        self.assertTrue(a)
+        self.assertEqual(a, b)
+        # The interpolated bar is still skipped in the new shape.
+        self.assertNotIn(mod._decimal("999"), [bar["high"] for bar in b.values()])
+
+    def test_bars_under_data_and_top_level_and_per_symbol_maps(self):
+        mod = self.mod
+        old, new = self._payloads("AAON")
+        flat_old = {"historicals": old["data"]["results"][0]["historicals"]}
+        flat_new = {"bars": new["data"]["results"][0]["bars"]}
+        self.assertEqual(mod.daily_bars(flat_old, "AAON"), mod.daily_bars(flat_new, "AAON"))
+        self.assertTrue(mod.daily_bars(flat_new, "AAON"))
+        doc_old = {"get_equity_historicals": {"AAON": old}}
+        doc_new = {"get_equity_historicals": {"AAON": new}}
+        self.assertEqual(mod.bars_for(doc_old, "AAON"), mod.bars_for(doc_new, "AAON"))
+        self.assertTrue(mod.bars_for(doc_new, "AAON"))
+        top_new = {"bars": {"AAON": new}}
+        self.assertEqual(mod.bars_for(top_new, "AAON"), mod.bars_for(doc_old, "AAON"))
+
+    def test_rank_gives_the_same_sheet_for_both_shapes(self):
+        mod = self.mod
+        old, new = self._payloads("AAON")
+        outs = []
+        for bars in (old, new):
+            doc = _aaon_doc(mod, bars={"AAON": bars})
+            outs.append(mod.rank_payload(doc))
+        self.assertEqual(json.dumps(outs[0], sort_keys=True, default=str),
+                         json.dumps(outs[1], sort_keys=True, default=str))
+        self.assertIn("AAON", json.dumps(outs[1], default=str))
+
+
 if __name__ == "__main__":
     unittest.main()
